@@ -8,10 +8,11 @@ scores 0-3 for 80 pool pairs), annotation/llm_labels.csv, annotation/pool.csv,
 runs/<method>.jsonl, data/vacancies.jsonl. Output: results/human_check.md.
 Every number in it comes from this script.
 
-Sample (selected by the author with seed 20261204; the selection code is not
-in this repository, the composition is checked below): 50 random pairs of the
-118 whose LLM rationale starts with "сомнение" ("doubt"), and 30 random pairs
-of the other 384, about evenly across LLM labels 0-3 (8, 7, 7, 8).
+Sample (selected by analysis/select_human_check.js, seed 20261204;
+reproduce.sh checks that it gives exactly the pairs of human_check.csv, and
+the composition is checked below): 50 pairs of the 118 whose LLM rationale
+contains "сомнение" ("doubt"), and 30 pairs of the other 384, 8, 7, 7, 8 with
+LLM labels 0, 1, 2, 3.
 
 Agreement (all 80 pairs, the doubtful pairs, the other pairs): exact match,
 match within +-1, quadratic weighted Cohen's kappa with a 95% percentile
@@ -184,9 +185,10 @@ def main():
           "## Sample", "",
           "The author scored 80 pool pairs blind, without seeing the LLM labels or rationales, on the same 0–3 scale and with "
           "the same instruction (`annotation/INSTRUCTION.md`). The scores are in `annotation/human_check.csv`. "
-          f"The author selected the pairs at random with seed {SEED}; the selection code is not in this repository, "
-          "and this script checks that the file has the composition below. A pair is \"doubtful\" if the LLM rationale starts "
-          "with «сомнение:» (\"doubt:\").", ""]
+          f"The pairs were selected at random by `analysis/select_human_check.js` (a linear congruential generator, seed {SEED}): "
+          "50 doubtful pairs taken in turn from each vacancy and 30 other pairs, 8, 7, 7 and 8 with LLM label 0, 1, 2 and 3. "
+          "`reproduce.sh` checks that the script selects exactly the pairs of `annotation/human_check.csv`, in the same order. "
+          "A pair is \"doubtful\" if the LLM rationale contains «сомнение» (\"doubt\"); in all 118 such pairs it starts with «сомнение:».", ""]
     rows = []
     for key, label in (("doubt", "doubtful"), ("other", "other")):
         rows.append([label, len(pool_strata[key]), len(strata[key])] + [sum(llm[p] == g for p in strata[key]) for g in range(K)])

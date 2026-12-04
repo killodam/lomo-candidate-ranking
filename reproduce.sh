@@ -14,8 +14,10 @@
 #   0. save copies of the derived files from the repository to a temporary folder;
 #   1. create .venv and install requirements.txt;
 #   2. delete the derived files;
-#   3–10. rebuild them in order;
-#   11. compare the new files with the saved copies byte for byte.
+#   3–9, 11. rebuild them in order;
+#   10. check that analysis/select_human_check.js selects exactly the pairs of
+#       annotation/human_check.csv, in the same order;
+#   12. compare the new files with the saved copies byte for byte.
 # Exit code 0: everything matches; 1: a difference or an error.
 #
 # Needs Node >= 18 and Python 3.10–3.12 (tested with Node 24.14.1 and Python 3.10.11).
@@ -116,10 +118,13 @@ echo "runs/sanity_ranks.md written"
 step "9. Metrics on the LLM labels → results/metrics.csv, results/metrics.md, results/examples.md"
 "$PY" analysis/evaluate.py
 
-step "10. Human check of the LLM labels → results/human_check.md"
+step "10. Human-check sample: select again and compare with annotation/human_check.csv"
+node analysis/select_human_check.js --check || fail "analysis/select_human_check.js does not select the pairs of annotation/human_check.csv"
+
+step "11. Human check of the LLM labels → results/human_check.md"
 "$PY" analysis/human_check.py
 
-step "11. Comparison with the repository version"
+step "12. Comparison with the repository version"
 diffs=0
 for f in "${DERIVED[@]}"; do
   [ -f "$REF/$f" ] || continue

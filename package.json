@@ -16,6 +16,7 @@
     "build:pool": "node prep/build_pool.js",
     "sanity": "node harness/sanity_table.js",
     "evaluate": ".venv/bin/python analysis/evaluate.py",
+    "human-check:select": "node analysis/select_human_check.js --check",
     "human-check": ".venv/bin/python analysis/human_check.py"
   }
 }

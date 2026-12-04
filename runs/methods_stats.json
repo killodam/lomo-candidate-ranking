@@ -8,17 +8,17 @@
     "profiles": 360,
     "vacancies": 30,
     "index_s": 0.0101,
-    "query_mean_ms": 0.43,
-    "query_max_ms": 0.89,
+    "query_mean_ms": 0.42,
+    "query_max_ms": 0.79,
     "cold_mean_ms": 10.6
   },
   "bm25": {
     "profiles": 360,
     "vacancies": 30,
-    "index_s": 0.4309,
-    "query_mean_ms": 10.79,
-    "query_max_ms": 19.32,
-    "cold_mean_ms": 441.6
+    "index_s": 0.4216,
+    "query_mean_ms": 10.9,
+    "query_max_ms": 19.3,
+    "cold_mean_ms": 432.5
   },
   "e5": {
     "max_seq_length": 512,
@@ -56,13 +56,13 @@
     },
     "model": "intfloat/multilingual-e5-base",
     "model_revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
-    "model_load_s": 2.7,
+    "model_load_s": 2.47,
     "torch_threads": 4,
     "profiles": 360,
     "vacancies": 30,
-    "index_s": 19.2867,
-    "query_mean_ms": 387.31,
-    "query_max_ms": 529.76,
-    "cold_mean_ms": 19674.0
+    "index_s": 16.1089,
+    "query_mean_ms": 357.82,
+    "query_max_ms": 500.27,
+    "cold_mean_ms": 16466.7
   }
 }

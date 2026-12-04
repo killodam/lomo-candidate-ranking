@@ -42,7 +42,7 @@ The relevance scores are LLM labels. The author checked 80 of them blind: see th
 | `prep/` | building the vacancies from the source file, the generator of synthetic profiles, building the pool of pairs for labeling |
 | `data/` | `raw_manual/` — source vacancies from hh.ru; `vacancies.jsonl`, `profiles.jsonl` and their metadata (`docs/DATA_SCHEMA.md`); `fixtures/` — smoke-test data |
 | `annotation/` | `README.md` — English overview of the folder; pool of pairs `pool.csv`; instruction `INSTRUCTION.md` (in Russian); LLM labels `llm_labels.csv`; protocol `LLM_PROTOCOL.md`; repeat labeling `llm_labels_rerun.csv`; blind control set `control.csv`; annotators' notes `llm_requirements.md` (in Russian); `human_check.csv` — the author's blind check of 80 pairs (`pair_id`, `human_score`); files for Google Sheets `sheet_main.csv` and `sheet_second.csv` (columns `pair_id`, `vacancy`, `profile`, `score`); `pool_key.csv` — how each pair got into the pool (not shown to annotators) |
-| `analysis/` | `evaluate.py` — metrics and bootstrap; `human_check.py` — agreement between the author and the LLM, sensitivity analysis; `v1_explain.js` — contribution of each token to the v1 score |
+| `analysis/` | `evaluate.py` — metrics and bootstrap; `select_human_check.js` — selection of the 80 pairs for the author's check; `human_check.py` — agreement between the author and the LLM, sensitivity analysis; `v1_explain.js` — contribution of each token to the v1 score |
 | `results/` | `metrics.csv` (method × vacancy × metric), `metrics.md` (summary, intervals, IT/finance breakdown, limitations), `examples.md` (error analysis of e5 and v1, an example for the defense), `human_check.md` (report of `analysis/human_check.py`) |
 | `runs/` | method outputs `runs/<method>.jsonl`; `sanity_ranks.md` — sanity check against the generation intent; `methods_stats.json` — running time; `smoke/` — smoke test |
 | `docs/` | `METHODS.md` — methods, including a description of v1; `DATA_SCHEMA.md` — data format; `HARNESS.md` — how the harness works |
@@ -68,8 +68,9 @@ What `reproduce.sh` does:
 7. Builds the pool of pairs for labeling and immediately compares `annotation/pool.csv` with the repository version. The LLM labels are tied to the `pair_id` values of this pool, so the script stops if the two files differ.
 8. Writes the sanity check `runs/sanity_ranks.md`.
 9. Computes the metrics on the LLM labels → `results/metrics.csv`, `results/metrics.md`, `results/examples.md`.
-10. Runs the human-check analysis `analysis/human_check.py` → `results/human_check.md`.
-11. Compares the 18 rebuilt files byte for byte with the saved copies and prints "matches" or "DIFFERS" for each file.
+10. Selects the human-check sample again with `analysis/select_human_check.js` and checks that it gives exactly the pairs of `annotation/human_check.csv`, in the same order. The script stops if they differ.
+11. Runs the human-check analysis `analysis/human_check.py` → `results/human_check.md`.
+12. Compares the 18 rebuilt files byte for byte with the saved copies and prints "matches" or "DIFFERS" for each file.
 
 Exit code 0 means that all files matched. The running time (`runs/methods_stats.json`) is rebuilt but not compared: it changes from run to run.
 
@@ -84,7 +85,7 @@ All random choices use fixed seeds. In the repository code, the seed is at the t
 | profiles | `prep/generate_profiles.js` | 20261119 |
 | pool and order of pairs for labeling | `prep/build_pool.js` | 20261119 |
 | bootstrap | `analysis/evaluate.py`, `analysis/human_check.py` | 20261204 |
-| human-check sample | selection by the author (code not in the repository) | 20261204 |
+| human-check sample | `analysis/select_human_check.js` | 20261204 |
 
 ## Data
 
@@ -102,7 +103,7 @@ An LLM gave the scores: Claude Opus 5.5 (`claude-opus-5-5`), 2026-11-23. To keep
 
 The full protocol is in `annotation/LLM_PROTOCOL.md`: the model, the restrictions for the annotators, the work order, the score distribution, and what a human should check first. Its section 9 ("Reliability") reports a repeat labeling of 109 pairs by the same model. It agreed with the first labeling with kappa 0.98 (quadratic weights). This shows that the model is repeatable, not that its scores are correct.
 
-The author checked 80 pairs blind, without seeing the LLM labels: 50 random pairs out of the 118 pairs that the LLM marked as doubtful (the rationale starts with «сомнение:», "doubt:"), and 30 random pairs out of the other 384, about evenly across the LLM scores 0–3 (8, 7, 7, 8). The selection seed is 20261204. The scores are in `annotation/human_check.csv`. The procedure is in `annotation/README.md`. The agreement and a sensitivity analysis (all metrics recomputed with the author's scores in place of the LLM scores for these 80 pairs) are in `results/human_check.md`.
+The author checked 80 pairs blind, without seeing the LLM labels: 50 random pairs out of the 118 pairs that the LLM marked as doubtful (the rationale starts with «сомнение:», "doubt:"), taken in turn from each vacancy, and 30 random pairs out of the other 384, 8, 7, 7 and 8 with LLM score 0, 1, 2 and 3. The selection code is `analysis/select_human_check.js` (a linear congruential generator, seed 20261204). The scores are in `annotation/human_check.csv`. The procedure is in `annotation/README.md`. The agreement and a sensitivity analysis (all metrics recomputed with the author's scores in place of the LLM scores for these 80 pairs) are in `results/human_check.md`.
 
 Main numbers from `results/human_check.md`:
 

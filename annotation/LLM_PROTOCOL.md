@@ -251,8 +251,8 @@ The author checked 80 pairs of the pool by hand. This is the human check of the 
 - **Blind:** the author scored each pair without seeing the LLM score or the LLM rationale.
 - **Scale and instruction:** the same 0–3 scale and the same instruction, `annotation/INSTRUCTION.md`, as for the LLM annotators.
 - **Sample:** 80 pairs in two strata.
-  - 50 random pairs out of the 118 doubtful pairs, that is, pairs whose LLM rationale starts with «сомнение:» ("doubt").
-  - 30 random pairs out of the other 384 pairs, about evenly across the LLM scores 0–3.
+  - 50 random pairs out of the 118 doubtful pairs, that is, pairs whose LLM rationale contains «сомнение» ("doubt"). In all 118 pairs the rationale starts with «сомнение:».
+  - 30 random pairs out of the other 384 pairs: 8, 7, 7 and 8 pairs with LLM score 0, 1, 2 and 3.
 
   | Stratum | Pairs in the pool | Pairs in the sample | LLM score 0 | LLM score 1 | LLM score 2 | LLM score 3 |
   |---|---:|---:|---:|---:|---:|---:|
@@ -260,7 +260,12 @@ The author checked 80 pairs of the pool by hand. This is the human check of the 
   | Other | 384 | 30 | 8 | 7 | 7 | 8 |
   | Total | 502 | 80 | 11 | 20 | 28 | 21 |
 
-- **Selection:** the selection used the seed 20261204. The author made the selection. The code for the selection is not in the repository. `analysis/human_check.py` checks that `annotation/human_check.csv` has exactly the composition in the table above.
+- **Selection:** the code is `analysis/select_human_check.js`. It reads all 502 pairs in the row order of `annotation/sheet_main.csv`, with the LLM score and rationale from `annotation/llm_labels.csv`. The vacancy of a pair is the first 3 characters of its vacancy cell (v01–v30).
+  - **Random numbers:** a linear congruential generator with seed 20261204: s = (s × 1103515245 + 12345) mod 2^31, random number = s / 2^31. One generator serves the whole script. It is computed in JavaScript double precision, as in the original code: the product can exceed 2^53 and is rounded. An exact integer version would select other pairs.
+  - **Doubtful pairs, round-robin over the vacancies:** the script shuffles all 118 doubtful pairs once (Fisher–Yates) and groups them by vacancy, keeping the shuffled order. Then it goes over the vacancies in order v01…v30 and takes one pair from each vacancy that still has pairs, round after round, until it has 50 pairs.
+  - **Other pairs, 8/7/7/8 by LLM score:** for LLM scores 0, 1, 2 and 3 in this order, the script shuffles the other pairs with that score and takes the first 8, 7, 7 and 8.
+  - **Order of the random calls:** first the shuffle of the doubtful pairs, then the four shuffles of the other pairs.
+  - **Output:** the 80 pairs sorted by vacancy, then by `pair_id`. This is the row order of `annotation/human_check.csv`. `reproduce.sh` runs `node analysis/select_human_check.js --check` and stops if the selected pairs or their order differ from the file. `analysis/human_check.py` also checks the composition in the table above.
 - **Scores:** `annotation/human_check.csv`, columns `pair_id` and `human_score` (0–3), one row per checked pair.
 
 ### 10.2. What the sample can and cannot show

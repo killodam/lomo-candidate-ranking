@@ -63,9 +63,9 @@ The author scored 80 pairs blind: the author did not see the LLM scores or ratio
 
 The sample has two strata:
 
-- 50 random pairs out of the 118 pairs whose LLM rationale starts with «сомнение:» ("doubt"). Their LLM scores: 3 pairs with 0, 13 with 1, 21 with 2, 13 with 3.
+- 50 random pairs out of the 118 pairs whose LLM rationale contains «сомнение» ("doubt"), taken in turn from each vacancy. Their LLM scores: 3 pairs with 0, 13 with 1, 21 with 2, 13 with 3.
 - 30 random pairs out of the other 384 pairs, about evenly across the LLM scores: 8 pairs with 0, 7 with 1, 7 with 2, 8 with 3.
 
-The selection used the seed 20261204. The author made the selection, and its code is not in the repository. [`analysis/human_check.py`](../analysis/human_check.py) checks that `human_check.csv` has exactly this composition.
+The selection code is [`analysis/select_human_check.js`](../analysis/select_human_check.js): a linear congruential generator with seed 20261204 over the pairs in the row order of `sheet_main.csv`. `reproduce.sh` checks that it selects exactly the pairs of `human_check.csv`, in the same order, and [`analysis/human_check.py`](../analysis/human_check.py) checks the composition.
 
 The sample over-represents doubtful pairs and evens out the LLM scores. So the agreement on these 80 pairs is not an estimate for the whole pool unless the pairs are reweighted. [`results/human_check.md`](../results/human_check.md) reports the agreement for all 80 pairs and for each stratum separately, and a sensitivity analysis in which the author's scores replace the LLM scores for these 80 pairs. The details are in [`LLM_PROTOCOL.md`, section 10](LLM_PROTOCOL.md#10-human-check).
