@@ -12,10 +12,12 @@
 //   annotation/pool.csv          what the annotator sees: no method, place or intent
 //   annotation/pool_key.csv      how every pair got into the pool (not for annotators)
 //   annotation/sheet_main.csv    the same pairs for Google Sheets: pair_id,
-//                                Вакансия, Профиль, Оценка; the full vacancy text
+//                                vacancy, profile, score; the full vacancy text
 //                                only in the first row of each vacancy
 //   annotation/sheet_second.csv  the same format for a second annotator: 6
 //                                random vacancies (3 IT, 3 finance), ~100 pairs
+// The vacancy and profile texts stay in Russian, as the annotators saw them
+// (field labels such as "Должность:" ("Job title:") included).
 // pair_id values are random; vacancies and the profiles inside a vacancy are in
 // a random order. The seed is fixed. All CSV files are UTF-8 with BOM, line
 // breaks inside cells are kept.
@@ -142,7 +144,7 @@ function main() {
     readableProfile(profiles[p.profileId]),
     '',
   ]);
-  const sheetHeader = ['pair_id', 'Вакансия', 'Профиль', 'Оценка'];
+  const sheetHeader = ['pair_id', 'vacancy', 'profile', 'score'];
   writeCsv(path.join(OUT_DIR, 'sheet_main.csv'), sheetHeader, sheetRows(ordered));
 
   // Second annotator: 3 IT and 3 finance vacancies drawn with the seed; the

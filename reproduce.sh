@@ -1,26 +1,27 @@
 #!/usr/bin/env bash
-# Воспроизводит с нуля все производные файлы, включая results/metrics.csv,
-# и сверяет их с версией в репозитории.
+# Rebuilds every derived file from scratch, including results/metrics.csv,
+# and compares the result with the version in the repository.
 #
-# Входные данные (скрипт их не меняет):
-#   data/raw_manual/vacancies.txt         вакансии hh.ru, скопированные вручную
-#   prep/                                 сборка вакансий и генератор профилей (сид в начале файлов)
-#   engines/backend_deterministic_v1.js   бейзлайн v1, проверяется по SHA-256
-#   annotation/llm_labels.csv             оценки релевантности (разметка LLM)
-#   annotation/llm_labels_rerun.csv       повторная разметка 109 пар (для согласия)
+# Inputs (the script does not change them):
+#   data/raw_manual/vacancies.txt         hh.ru vacancies, copied by hand
+#   prep/                                 vacancy cleaning and the profile generator (seeds at the top of the files)
+#   engines/backend_deterministic_v1.js   the v1 baseline, checked by SHA-256
+#   annotation/llm_labels.csv             relevance labels (LLM labeling)
+#   annotation/llm_labels_rerun.csv       LLM relabeling of 109 pairs (for agreement)
+#   annotation/human_check.csv            the author's blind labels for 80 pairs
 #
-# Порядок:
-#   0. сохраняет копии производных файлов из репозитория во временную папку;
-#   1. создаёт .venv и ставит зависимости из requirements.txt;
-#   2. удаляет производные файлы;
-#   3–9. пересобирает их по порядку;
-#   10. сравнивает новые файлы с сохранёнными копиями байт в байт.
-# Код выхода 0 — всё совпало; 1 — расхождение или ошибка.
+# Steps:
+#   0. save copies of the derived files from the repository to a temporary folder;
+#   1. create .venv and install requirements.txt;
+#   2. delete the derived files;
+#   3–10. rebuild them in order;
+#   11. compare the new files with the saved copies byte for byte.
+# Exit code 0: everything matches; 1: a difference or an error.
 #
-# Нужны Node >= 18 и Python 3.10–3.12 (проверено на Node 24.14.1 и Python 3.10.11).
-# Другой интерпретатор Python: PYTHON=python3.10 bash reproduce.sh
-# Модель e5 (около 1,1 ГБ) при первом запуске скачивается с Hugging Face
-# в ~/.cache/huggingface. Весь прогон на ноутбуке занимает несколько минут.
+# Needs Node >= 18 and Python 3.10–3.12 (tested with Node 24.14.1 and Python 3.10.11).
+# Another Python interpreter: PYTHON=python3.10 bash reproduce.sh
+# On the first run the e5 model (about 1.1 GB) is downloaded from Hugging Face
+# to ~/.cache/huggingface. The whole run takes a few minutes on a laptop.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -46,92 +47,96 @@ DERIVED=(
   results/metrics.csv
   results/metrics.md
   results/examples.md
+  results/human_check.md
 )
-# Пересобирается, но не сверяется: в нём время работы методов, оно меняется от запуска к запуску.
+# Rebuilt but not compared: it holds the running times of the methods, which change from run to run.
 UNCHECKED=(runs/methods_stats.json)
 
 step() { printf '\n==> %s\n' "$*"; }
-fail() { printf '\nОШИБКА: %s\n' "$*" >&2; exit 1; }
+fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 python_ok() { "$1" -c 'import sys; sys.exit(0 if (3, 10) <= sys.version_info[:2] <= (3, 12) else 1)'; }
 
-step "Проверка Node и Python"
-command -v node >/dev/null || fail "не найден node (нужен Node >= 18)"
+step "Checking Node and Python"
+command -v node >/dev/null || fail "node not found (Node >= 18 is needed)"
 node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' \
-  || fail "нужен Node >= 18, сейчас $(node --version)"
-command -v "$PYTHON" >/dev/null || fail "не найден $PYTHON; укажите интерпретатор: PYTHON=python3.10 bash reproduce.sh"
-python_ok "$PYTHON" || fail "нужен Python 3.10–3.12, сейчас $("$PYTHON" --version 2>&1); укажите другой: PYTHON=python3.10 bash reproduce.sh"
+  || fail "Node >= 18 is needed, found $(node --version)"
+command -v "$PYTHON" >/dev/null || fail "$PYTHON not found; name the interpreter: PYTHON=python3.10 bash reproduce.sh"
+python_ok "$PYTHON" || fail "Python 3.10–3.12 is needed, found $("$PYTHON" --version 2>&1); name another one: PYTHON=python3.10 bash reproduce.sh"
 echo "node $(node --version), $("$PYTHON" --version 2>&1)"
 
 REF="$(mktemp -d "${TMPDIR:-/tmp}/reproduce-ref.XXXXXX")"
 trap 'rm -rf "$REF"' EXIT
-step "0. Копии производных файлов из репозитория для сверки"
+step "0. Saving the repository's derived files for the comparison"
 no_ref=0
 for f in "${DERIVED[@]}"; do
   if [ -f "$f" ]; then
     mkdir -p "$REF/$(dirname "$f")"
     cp "$f" "$REF/$f"
   else
-    echo "нет в репозитории, сверять не с чем: $f"
+    echo "not in the repository, nothing to compare with: $f"
     no_ref=$((no_ref + 1))
   fi
 done
-echo "сохранено файлов: $(( ${#DERIVED[@]} - no_ref )) из ${#DERIVED[@]}"
+echo "saved: $(( ${#DERIVED[@]} - no_ref )) of ${#DERIVED[@]} files"
 
-step "1. Окружение .venv и зависимости из requirements.txt"
+step "1. Environment .venv and the packages from requirements.txt"
 [ -x "$PY" ] || "$PYTHON" -m venv .venv
-python_ok "$PY" || fail ".venv создан другой версией Python ($("$PY" --version 2>&1)); удалите .venv и запустите снова"
+python_ok "$PY" || fail ".venv was created with another Python version ($("$PY" --version 2>&1)); delete .venv and run again"
 "$PY" -m pip install --quiet --disable-pip-version-check -r requirements.txt
-echo "$("$PY" --version 2>&1) в .venv, зависимости установлены"
+echo "$("$PY" --version 2>&1) in .venv, packages installed"
 
-step "2. Удаление производных файлов"
+step "2. Deleting the derived files"
 rm -f "${DERIVED[@]}" "${UNCHECKED[@]}"
-echo "удалено: ${#DERIVED[@]} + ${#UNCHECKED[@]}"
+echo "deleted: ${#DERIVED[@]} + ${#UNCHECKED[@]}"
 
-step "3. Вакансии: data/raw_manual/vacancies.txt → data/vacancies.jsonl, data/vacancies_meta.jsonl"
+step "3. Vacancies: data/raw_manual/vacancies.txt → data/vacancies.jsonl, data/vacancies_meta.jsonl"
 node prep/build_vacancies.js
 
-step "4. Синтетические профили (сид в prep/generate_profiles.js) → data/profiles.jsonl, data/profiles_meta.jsonl"
+step "4. Synthetic profiles (seed in prep/generate_profiles.js) → data/profiles.jsonl, data/profiles_meta.jsonl"
 node prep/generate_profiles.js
 
-step "5. Бейзлайн v1: самопроверка, смоук-тест, ранжирование → runs/backend_deterministic_v1.jsonl"
+step "5. v1 baseline: self-test, smoke test, ranking → runs/backend_deterministic_v1.jsonl"
 node harness/selftest.js
 node harness/run.js --engine all --data data/fixtures --out runs/smoke
 node harness/run.js --engine all
 
-step "6. Python-методы → runs/tfidf.jsonl, runs/bm25.jsonl, runs/e5.jsonl"
+step "6. Python methods → runs/tfidf.jsonl, runs/bm25.jsonl, runs/e5.jsonl"
 "$PY" methods/run_methods.py
 
-step "7. Пул пар для разметки → annotation/pool.csv, pool_key.csv, sheet_main.csv, sheet_second.csv"
+step "7. Pool of pairs for labeling → annotation/pool.csv, pool_key.csv, sheet_main.csv, sheet_second.csv"
 node prep/build_pool.js
 if [ -f "$REF/annotation/pool.csv" ] && ! cmp -s annotation/pool.csv "$REF/annotation/pool.csv"; then
-  fail "annotation/pool.csv отличается от версии в репозитории. Оценки LLM привязаны к pair_id этого пула, поэтому метрики не считаются: не воспроизвелись шаги 3–6."
+  fail "annotation/pool.csv differs from the repository version. The labels are tied to the pair_id values of this pool, so no metrics are computed: steps 3–6 did not reproduce."
 fi
 
-step "8. Проверка здравого смысла → runs/sanity_ranks.md"
+step "8. Sanity check → runs/sanity_ranks.md"
 node harness/sanity_table.js > /dev/null
-echo "runs/sanity_ranks.md записан"
+echo "runs/sanity_ranks.md written"
 
-step "9. Метрики по оценкам LLM → results/metrics.csv, results/metrics.md, results/examples.md"
+step "9. Metrics on the LLM labels → results/metrics.csv, results/metrics.md, results/examples.md"
 "$PY" analysis/evaluate.py
 
-step "10. Сверка с версией в репозитории"
+step "10. Human check of the LLM labels → results/human_check.md"
+"$PY" analysis/human_check.py
+
+step "11. Comparison with the repository version"
 diffs=0
 for f in "${DERIVED[@]}"; do
   [ -f "$REF/$f" ] || continue
   if cmp -s "$f" "$REF/$f"; then
-    echo "совпадает   $f"
+    echo "matches   $f"
   else
-    echo "ОТЛИЧАЕТСЯ  $f"
+    echo "DIFFERS   $f"
     diffs=$((diffs + 1))
   fi
 done
-echo "не сверяется (время работы): ${UNCHECKED[*]}"
+echo "not compared (running times): ${UNCHECKED[*]}"
 
-[ "$diffs" -eq 0 ] || fail "файлов с расхождениями: $diffs"
+[ "$diffs" -eq 0 ] || fail "files with differences: $diffs"
 if [ "$no_ref" -gt 0 ]; then
   echo
-  echo "Готово, но $no_ref файл(ов) не с чем было сверить (их не было в репозитории до запуска)."
+  echo "Done, but $no_ref file(s) had nothing to compare with (they were not in the repository before the run)."
 else
   echo
-  echo "Готово: все ${#DERIVED[@]} производных файлов пересобраны с нуля и совпадают с версией в репозитории байт в байт."
+  echo "Done: all ${#DERIVED[@]} derived files were rebuilt from scratch and match the repository version byte for byte."
 fi

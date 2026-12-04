@@ -35,13 +35,13 @@ const fmt = (x) => x.toFixed(1);
 
 const lines = [];
 const out = (text = '') => lines.push(text);
-out(`# Проверка здравого смысла: средние места профилей по замыслу генерации`);
+out(`# Sanity check: mean ranks of profiles by generation intent`);
 out();
-out(`Это не метрика качества: тип профиля — замысел генератора (data/profiles_meta.jsonl), а не разметка релевантности. ` +
-  `Место 1 — лучшее, всего ${profMeta.length} профилей. «Сильные», «близкие», «смежные» — профили, сгенерированные для этой вакансии ` +
-  `(3, 2 и 2 шт.); «пересказ» (paraphrase) — сильный кандидат, который не называет обязательные навыки так, как вакансия; ` +
-  `«ловушка» (lexical_trap) — другая роль с большим числом общих с вакансией слов, но без ключевой компетенции (по 1 шт.); ` +
-  `«фоновые» — все ${background.length} фоновых профилей.`);
+out(`This is not a quality metric: the profile type is the generator's intent (data/profiles_meta.jsonl), not a relevance label. ` +
+  `Rank 1 is the best, out of ${profMeta.length} profiles. "Strong", "near" and "adjacent" are the profiles generated for this vacancy ` +
+  `(3, 2 and 2); "paraphrase" is a strong candidate who does not name the required skills the way the vacancy does; ` +
+  `"lexical trap" (lexical_trap) is another role with many words shared with the vacancy but without the key competence (1 each); ` +
+  `"background" is all ${background.length} background profiles. Vacancy categories are quoted from the data, partly in Russian.`);
 
 ADAPTERS.forEach((adapter) => {
   const file = path.join(runsDir, `${adapter.name}.jsonl`);
@@ -50,7 +50,7 @@ ADAPTERS.forEach((adapter) => {
   out();
   out(`## ${adapter.name}`);
   out();
-  out('| Вакансия | Категория | Грейд | Сильные | Близкие | Пересказ | Ловушка | Смежные | Фоновые |');
+  out('| Vacancy | Category | Grade | Strong | Near | Paraphrase | Lexical trap | Adjacent | Background |');
   out('|---|---|---|---:|---:|---:|---:|---:|---:|');
   const rows = vacancies.map((v) => {
     const record = records[v.id];
@@ -67,12 +67,12 @@ ADAPTERS.forEach((adapter) => {
     return row;
   });
   const col = (key) => `**${fmt(mean(rows.map((r) => r[key])))}**`;
-  out(`| **все** | | | ${['strong', 'near', 'paraphrase', 'trap', 'adjacent', 'background'].map(col).join(' | ')} |`);
+  out(`| **all** | | | ${['strong', 'near', 'paraphrase', 'trap', 'adjacent', 'background'].map(col).join(' | ')} |`);
   const low = rows.filter((r) => r.strong > LOW_PLACE).sort((a, b) => b.strong - a.strong);
   out();
-  out(`Вакансии, где «сильные» в среднем ниже ${LOW_PLACE}-го места: ${low.length}` +
-    `${low.length > 5 ? ', показаны 5 худших' : ''}${low.length ? ':' : '.'}`);
-  low.slice(0, 5).forEach((r) => out(`- ${r.id} (${r.category}, ${r.grade}): среднее место ${fmt(r.strong)}`));
+  out(`Vacancies where the strong profiles rank below ${LOW_PLACE} on average: ${low.length}` +
+    `${low.length > 5 ? ', the 5 worst shown' : ''}${low.length ? ':' : '.'}`);
+  low.slice(0, 5).forEach((r) => out(`- ${r.id} (${r.category}, ${r.grade}): mean rank ${fmt(r.strong)}`));
 });
 
 const text = lines.join('\n') + '\n';

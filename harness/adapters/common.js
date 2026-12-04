@@ -1,7 +1,7 @@
 'use strict';
 
 // Options passed to the engine. They switch off its hard filters
-// (see docs/HARNESS.md, "Жёсткие фильтры"):
+// (see docs/HARNESS.md, section 5 "Hard filters"):
 // - verifiedOnly / activeOnly: false;
 // - format: empty, so no format filter;
 // - grade: empty, so the engine falls back to detecting the grade from the

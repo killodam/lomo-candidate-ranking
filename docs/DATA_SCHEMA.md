@@ -1,13 +1,13 @@
-# Формат данных
+# Data format
 
-Формат общий для всех методов: бейзлайна v1 и Python-методов tfidf, bm25, e5. Как данные передаются v1, описано в разделе 4, устройство обёртки — в `docs/HARNESS.md`.
+The format is the same for all methods: the v1 baseline and the Python methods tfidf, bm25, e5. Section 4 describes how the data are passed to v1. `docs/HARNESS.md` describes how the harness works.
 
-## 1. Общие правила
+## 1. General rules
 
-- Кодировка UTF-8, формат JSONL: один JSON-объект на строку, пустые строки пропускаются.
-- Все поля обязательны. Там, где это разрешено, значение может быть `null`, пустой строкой или пустым массивом.
-- `id` уникален внутри файла.
-- Перед запуском обёртка проверяет оба файла ([harness/lib/schema.js](../harness/lib/schema.js)). При любой ошибке она останавливается и выводит `файл:строка: описание`.
+- Encoding UTF-8, format JSONL: one JSON object per line; empty lines are skipped.
+- All fields are required. Where allowed, the value can be `null`, an empty string or an empty array.
+- `id` is unique within the file.
+- Before a run, the harness checks both files ([harness/lib/schema.js](../harness/lib/schema.js)). On any error, it stops and prints `file:line: description`.
 
 ## 2. `data/vacancies.jsonl`
 
@@ -15,51 +15,51 @@
 {"id":"fx-vac-01","title":"Middle Python-разработчик (платежи)","domain":"it","text":"Middle Python-разработчик в команду платежей. Django или FastAPI, …","source_url":null}
 ```
 
-| Поле | Тип | Допустимые значения | Передаётся методам |
+| Field | Type | Allowed values | Passed to methods |
 |---|---|---|---|
-| `id` | string | непустая, уникальная | нет (ключ для `runs/`) |
-| `title` | string | любая | нет |
-| `domain` | string | `"it"` \| `"finance"` | нет |
-| `text` | string | непустая | **да**, как текст запроса |
-| `source_url` | string \| null | URL источника или `null` | нет |
+| `id` | string | non-empty, unique | no (key for `runs/`) |
+| `title` | string | any | no |
+| `domain` | string | `"it"` \| `"finance"` | no |
+| `text` | string | non-empty | **yes**, as the query text |
+| `source_url` | string \| null | source URL or `null` | no |
 
-Все методы получают одну строку — текст вакансии ([harness/lib/lomo_row.js](../harness/lib/lomo_row.js), `vacancyQuery`; `vacancy_text` в `methods/common.py`). Поэтому `title` к тексту **не** добавляется. Если заголовок важен, он должен быть частью `text`.
+All methods get one string: the vacancy text ([harness/lib/lomo_row.js](../harness/lib/lomo_row.js), `vacancyQuery`; `vacancy_text` in `methods/common.py`). Therefore `title` is **not** added to the text. If the title is important, it must be part of `text`.
 
-Пустой текст или текст длиннее 4000 символов не ошибка, но обёртка выводит предупреждение: в исходной среде v1 получал непустой запрос до 4000 символов. Обёртка вызывает функцию ранжирования напрямую и текст не обрезает.
+An empty text or a text longer than 4000 characters is not an error, but the harness prints a warning: in the original environment, v1 got a non-empty query of up to 4000 characters. The harness calls the ranking function directly and does not truncate the text.
 
-### 2.1. Откуда берётся `data/vacancies.jsonl`
+### 2.1. Where `data/vacancies.jsonl` comes from
 
-Файл собирает `node prep/build_vacancies.js` (`npm run build:vacancies`) из двух источников:
+`node prep/build_vacancies.js` (`npm run build:vacancies`) builds the file from two sources:
 
-- `data/raw_manual/vacancies.txt` — вакансии с hh.ru, скопированные вручную: блоки `=== vNN` с полями `category`, `grade`, `url`, `published`, `company`, `title`, `text`. Файл не меняется. Скрипт проверяет его SHA-256. `data/raw_manual/vacancies_old.txt` — первая версия с одной вакансией v21, в сборке не участвует.
-- `prep/vacancy_cleaning.js` — какие строки и фрагменты строк исходного `text` оставлены. Правила записаны в начале файла.
+- `data/raw_manual/vacancies.txt` — vacancies from hh.ru, copied by hand: blocks `=== vNN` with the fields `category`, `grade`, `url`, `published`, `company`, `title`, `text`. The file does not change. The script checks its SHA-256. `data/raw_manual/vacancies_old.txt` is the first version, with one vacancy v21; it is not used in the build.
+- `prep/vacancy_cleaning.js` — which lines and line fragments of the source `text` are kept. The rules are at the top of the file.
 
-Как строятся поля:
+How the fields are built:
 
-- `text` = `title` + оставленные строки исходного `text` в исходном порядке, по одной на строку. Текст не перефразируется: остаются целые строки или фрагменты на границе предложений. Скрипт проверяет, что каждый фрагмент дословно есть в исходнике. Удаляются пустые строки и символы U+200B.
-- `domain`: `"it"` для v01–v20, `"finance"` для v21–v30.
-- `source_url`: значение `url`, если это ссылка `http(s)://`, иначе `null`. Сейчас `null` только у v21 (`url: TODO`).
+- `text` = `title` + the kept lines of the source `text` in the source order, one per line. The text is not paraphrased: whole lines or fragments that end at a sentence boundary are kept. The script checks that each fragment occurs word for word in the source. Empty lines and U+200B characters are removed.
+- `domain`: `"it"` for v01–v20, `"finance"` for v21–v30.
+- `source_url`: the value of `url` if it is an `http(s)://` link, otherwise `null`. At the moment, only v21 has `null` (`url: TODO`).
 
-Скрипт останавливается и ничего не пишет, если в блоке нет поля или `id` повторяется. О тексте длиннее 4000 символов он только предупреждает: такой текст не обрезается. `node prep/build_vacancies.js --removed` дополнительно выводит удалённые строки.
+The script stops and writes nothing if a block has a missing field or an `id` repeats. For a text longer than 4000 characters, it only prints a warning: such a text is not truncated. `node prep/build_vacancies.js --removed` also prints the removed lines.
 
 ### 2.2. `data/vacancies_meta.jsonl`
 
-Поля вакансии, которые методам не передаются. Одна строка на вакансию, порядок и `id` как в `data/vacancies.jsonl`.
+Vacancy fields that are not passed to the methods. One line per vacancy; the order and `id` are as in `data/vacancies.jsonl`.
 
 ```json
 {"id":"v01","category":"Backend Python","grade":"junior","company":"ООО ТЛ Групп","published":null,"raw_text_length":2300,"text_length":1828,"notes":[]}
 ```
 
-| Поле | Тип | Значение |
+| Field | Type | Value |
 |---|---|---|
-| `id` | string | как в `data/vacancies.jsonl` |
-| `category` | string | категория из исходника, например `Backend Python`, `FP&A` |
-| `grade` | string | грейд из исходника: `junior`, `middle` или `senior` |
-| `company` | string | работодатель |
-| `published` | string \| null | дата публикации `ГГГГ-ММ-ДД`; `null`, если в исходнике `нет`. Значения, которых нет в исходнике, задаёт `metaOverrides` в `prep/vacancy_cleaning.js` с указанием источника: у v21 дата 2026-10-26 взята из `data/raw_manual/vacancies_old.txt` |
-| `raw_text_length` | integer | длина исходного `text` (`trim().length`) |
-| `text_length` | integer | длина итогового `text` в `data/vacancies.jsonl`, так же |
-| `notes` | string[] | замечания к исходнику: `url` не ссылка, нет строки «Ключевые навыки» |
+| `id` | string | as in `data/vacancies.jsonl` |
+| `category` | string | category from the source, for example `Backend Python`, `FP&A` |
+| `grade` | string | grade from the source: `junior`, `middle` or `senior` |
+| `company` | string | employer |
+| `published` | string \| null | publication date `YYYY-MM-DD`; `null` if the source has `нет` ("no"). Values that are not in the source are set by `metaOverrides` in `prep/vacancy_cleaning.js`, with the source of the value: for v21, the date 2026-10-26 is taken from `data/raw_manual/vacancies_old.txt` |
+| `raw_text_length` | integer | length of the source `text` (`trim().length`) |
+| `text_length` | integer | length of the final `text` in `data/vacancies.jsonl`, computed the same way |
+| `notes` | string[] | remarks about the source: `url` is not a link, there is no line «Ключевые навыки» ("Key skills") |
 
 ## 3. `data/profiles.jsonl`
 
@@ -67,116 +67,116 @@
 {"id":"fx-A","title":"Backend-разработчик","grade":null,"format":null,"salary_rub":null,"lomo_level":0,"skills":["Python","FastAPI","PostgreSQL","RabbitMQ"],"experience":[{"company":"","role":"Backend-разработчик","start_year":2023,"end_year":null,"description":""}],"education":[],"summary":""}
 ```
 
-| Поле | Тип | Допустимые значения |
+| Field | Type | Allowed values |
 |---|---|---|
-| `id` | string | непустая, уникальная |
-| `title` | string | заголовок профиля (текущая или желаемая роль) |
-| `grade` | string \| null | `intern`, `junior`, `middle`, `senior`, `lead` (грейды, которые понимает v1: `GRADES`, строка 117) или `null` |
-| `format` | string \| null | один или несколько из `remote`, `office`, `hybrid` через запятую без пробелов, например `"remote,hybrid"` (так v1 читает поле `work_format`), или `null` |
-| `salary_rub` | integer \| null | ожидания в рублях в месяц, ≥ 0, или `null` |
-| `lomo_level` | integer | 0–3, уровень верификации профиля. Имя поля такое, потому что так его читает v1. От уровня зависит бонус v1 за верификацию (раздел 4) |
-| `skills` | string[] | непустые строки **без `,` и `;`**: v1 получает навыки одной строкой через запятую и разбивает её по `,` и `;` |
-| `experience` | object[] | `{company: string, role: string, start_year: integer\|null, end_year: integer\|null, description: string}`; `end_year: null` — текущее место работы |
-| `education` | object[] | `{university: string, program: string, degree: string\|null}`; рекомендуемые значения `degree`: `bachelor`, `master`, `specialist`, `phd`, `other` |
-| `summary` | string | свободный текст «о себе» |
+| `id` | string | non-empty, unique |
+| `title` | string | profile title (current or desired role) |
+| `grade` | string \| null | `intern`, `junior`, `middle`, `senior`, `lead` (the grades that v1 understands: `GRADES`, line 117) or `null` |
+| `format` | string \| null | one or more of `remote`, `office`, `hybrid`, separated by commas without spaces, for example `"remote,hybrid"` (this is how v1 reads the field `work_format`), or `null` |
+| `salary_rub` | integer \| null | expected salary in rubles per month, ≥ 0, or `null` |
+| `lomo_level` | integer | 0–3, verification level of the profile. The field has this name because v1 reads it under this name. The v1 verification bonus depends on the level (section 4) |
+| `skills` | string[] | non-empty strings **without `,` and `;`**: v1 gets the skills as one comma-separated string and splits it at `,` and `;` |
+| `experience` | object[] | `{company: string, role: string, start_year: integer\|null, end_year: integer\|null, description: string}`; `end_year: null` means the current job |
+| `education` | object[] | `{university: string, program: string, degree: string\|null}`; recommended values of `degree`: `bachelor`, `master`, `specialist`, `phd`, `other` |
+| `summary` | string | free "about me" text |
 
-### 3.1. Откуда берётся `data/profiles.jsonl`
+### 3.1. Where `data/profiles.jsonl` comes from
 
-360 синтетических профилей собирает `node prep/generate_profiles.js` (`npm run build:profiles`). Скрипт использует только встроенные модули Node. Сид `SEED = 20261119` стоит в начале файла: при том же сиде файлы получаются байт в байт одинаковыми. Данные для генератора:
+`node prep/generate_profiles.js` (`npm run build:profiles`) builds 360 synthetic profiles. The script uses only built-in Node modules. The seed `SEED = 20261119` is at the top of the file: with the same seed, the files are identical byte for byte. Data for the generator:
 
-- `prep/profile_catalog.js` — как навыки пишут в резюме (синонимы, сокращения, русский и английский, разный регистр), 39 ролей, требования каждой из 30 вакансий (обязательные навыки, «будет плюсом», близкий аналог, две смежные роли), вузы, программы, работодатели, зарплаты;
-- `prep/phrase_bank.json` — 5–10 фраз опыта и 3 фразы «о себе» на роль, в сухом стиле резюме hh.ru;
-- `prep/special_profiles.js` — данные двух особых типов: для каждого обязательного навыка другие распространённые формы и обычные фразы-задачи, формы навыков из текстов вакансий, которых нет в каталоге (`VACANCY_FORMS`), запрещённые «загадки» (`RIDDLE_PATTERNS`), 30 лексических ловушек;
-- `prep/term_match.js` — сравнение слов с учётом окончаний для проверок этих типов: «управленческого учёта» совпадает с «управленческий учёт», «аудитор» с «аудит» не совпадает; служебные слова («в», «для», «и») при сравнении пропускаются; для пересказов номер версии в конце слова не делает его другим названием («Python3» = «Python»).
+- `prep/profile_catalog.js` — how skills are written in resumes (synonyms, abbreviations, Russian and English, different letter case), 39 roles, the requirements of each of the 30 vacancies (required skills, «будет плюсом» ("nice to have") skills, a near analog, two adjacent roles), universities, programs, employers, salaries;
+- `prep/phrase_bank.json` — 5–10 experience phrases and 3 "about me" phrases per role, in the dry style of hh.ru resumes;
+- `prep/special_profiles.js` — data for the two special types: for each required skill, other common forms and ordinary task phrases; skill forms from the vacancy texts that are not in the catalog (`VACANCY_FORMS`); forbidden "riddles" (`RIDDLE_PATTERNS`); 30 lexical traps;
+- `prep/term_match.js` — word comparison that takes word endings into account, for the checks of these types: «управленческого учёта» ("management accounting", genitive) matches «управленческий учёт», but «аудитор» ("auditor") does not match «аудит» ("audit"); function words («в», «для», «и»: "in", "for", "and") are skipped in the comparison; for paraphrases, a version number at the end of a word does not make it a different name («Python3» = «Python»).
 
-Состав пула:
+Pool composition:
 
-| Тип | Сколько | Что это |
+| Type | Count | What it is |
 |---|---|---|
-| сильный | 3 на вакансию, 90 | та же роль, все обязательные навыки, стаж не меньше требуемого и в пределах грейда вакансии |
-| близкий | 2 на вакансию, 60 | та же роль; у первого один обязательный навык заменён аналогом (заменённый навык не упоминается нигде в профиле), у второго стаж на 1–2 года меньше |
-| смежный | 2 на вакансию, 60 | соседняя роль, 2–3 общих с вакансией навыка |
-| пересказ (`paraphrase`) | 1 на вакансию, 30 | сильный кандидат той же роли в виде обычного резюме, но ни один обязательный навык не назван так, как его называет вакансия. Около половины обязательных навыков названы другой распространённой формой: сокращением или жаргоном (Postgres, k8s, TS), русским названием вместо английского или наоборот, родовым понятием (реляционные СУБД, контейнеризация, CI). Остальные упомянуты только в описании задач обычными словами. Загадки вместо названия инструмента («фреймворк от <компании>») запрещены. Генератор проверяет, что в профиле нет ни одной формы, которой вакансия называет обязательный навык: вариантов из каталога, найденных в тексте вакансии, и форм из `VACANCY_FORMS`. Проверка учитывает склонение |
-| ловушка (`lexical_trap`) | 1 на вакансию, 30 | другая роль с большим числом общих с вакансией слов, но без ключевой компетенции: навыки из `lacks` не упоминаются нигде. Общих с вакансией основ слов не меньше 80% от среднего у сильных профилей той же вакансии |
-| фоновый | 90 | не привязан к вакансии: 54 в ролях, которых нет среди вакансий (дизайнер, HR, маркетолог, юрист и др.), 36 в ролях вакансий |
+| strong | 3 per vacancy, 90 | the same role, all required skills, experience not less than required and within the vacancy grade |
+| near | 2 per vacancy, 60 | the same role; in the first profile, one required skill is replaced with an analog (the replaced skill is not mentioned anywhere in the profile); the second profile has 1–2 years less experience |
+| adjacent | 2 per vacancy, 60 | a neighboring role, 2–3 skills in common with the vacancy |
+| paraphrase (`paraphrase`) | 1 per vacancy, 30 | a strong candidate of the same role, written as an ordinary resume, but no required skill is named the way the vacancy names it. About half of the required skills are named with another common form: an abbreviation or jargon (Postgres, k8s, TS), a Russian name instead of an English one or the other way round, or a generic term (реляционные СУБД ("relational DBMS"), контейнеризация ("containerization"), CI). The others are mentioned only in the task descriptions, in ordinary words. Riddles in place of a tool name («фреймворк от <компании>», "a framework from <company>") are forbidden. The generator checks that the profile has no form that the vacancy uses for a required skill: neither catalog variants found in the vacancy text nor forms from `VACANCY_FORMS`. The check takes word inflection into account |
+| lexical trap (`lexical_trap`) | 1 per vacancy, 30 | a different role with many words in common with the vacancy, but without the key competence: the skills from `lacks` are not mentioned anywhere. The number of word stems in common with the vacancy is at least 80% of the mean for the strong profiles of the same vacancy |
+| background | 90 | not tied to a vacancy: 54 in roles that no vacancy has (designer, HR, marketer, lawyer and others), 36 in the roles of the vacancies |
 
-Правила, которые генератор проверяет сам:
+Rules that the generator checks itself:
 
-- `id` от `p001` до `p360` назначаются в случайном порядке, файл отсортирован по `id`. Ни `id`, ни порядок строк, ни текст профиля не выдают тип и целевую вакансию.
-- Ни одна строка профиля не совпадает с текстом вакансии (исходным и очищенным) на 6 и более слов подряд. Регистр, «ё» и знаки препинания не учитываются. Профиль с совпадением генерируется заново, а банк фраз проверяется отдельно.
-- `lomo_level = 2` у всех. `grade` следует из стажа (0 лет — `intern`, 1–2 — `junior`, 3–5 — `middle`, 6+ — `senior`, от 9 лет иногда `lead`), кроме подмножества противоречий.
-- Около 20% профилей (71) получают заголовок через дефис, например «Python-разработчик». Токенизатор v1 не разбивает такие слова.
-- У 85% профилей (306) есть `education`.
-- Каждое слово профиля берётся из источников генератора (каталог, банк фраз, особые типы). Признаков склейки нет: пропущенного пробела после точки, повторов слов, оставшихся подстановок.
-- Подмножества неполных профилей, противоречий и навыков только в опыте выбираются среди 300 профилей первых четырёх типов. Эти 300 профилей совпадают с первой версией пула во всём, кроме `id` и `display_name`. Пересказы и ловушки остаются полными и непротиворечивыми.
+- The `id` values from `p001` to `p360` are assigned in random order; the file is sorted by `id`. Neither the `id`, nor the line order, nor the profile text shows the type or the target vacancy.
+- No profile line matches the vacancy text (source or cleaned) in 6 or more consecutive words. Letter case, the letter «ё» and punctuation are ignored. A profile with a match is generated again, and the phrase bank is checked separately.
+- `lomo_level = 2` for all profiles. `grade` follows from the years of experience (0 years — `intern`, 1–2 — `junior`, 3–5 — `middle`, 6+ — `senior`, from 9 years sometimes `lead`), except for the contradiction subset.
+- About 20% of the profiles (71) get a hyphenated title, for example «Python-разработчик» ("Python developer"). The v1 tokenizer does not split such words.
+- 85% of the profiles (306) have `education`.
+- Each word of a profile comes from the generator sources (catalog, phrase bank, special types). There are no signs of joining errors: no missing space after a period, no repeated words, no leftover placeholders.
+- The subsets of incomplete profiles, contradictions and skills only in experience are chosen among the 300 profiles of the first four types. These 300 profiles are the same as in the first version of the pool in everything except `id` and `display_name`. Paraphrases and lexical traps stay complete and free of contradictions.
 
 ### 3.2. `data/profiles_meta.jsonl`
 
-Замысел генерации и флаги подмножеств. Это **не разметка релевантности**: оценки ставятся отдельной слепой разметкой. Методам файл не передаётся. Одна строка на профиль, порядок как в `data/profiles.jsonl`.
+Generation intent and subset flags. These are **not relevance labels**: scores come from a separate blind labeling. The file is not passed to the methods. One line per profile, in the order of `data/profiles.jsonl`.
 
-| Поле | Значение |
+| Field | Value |
 |---|---|
-| `id` | как в `data/profiles.jsonl` |
-| `display_name` | вымышленные «Имя Фамилия» из распространённых русских имён; только здесь, в схеме профиля имён нет |
-| `type` | `strong`, `near`, `adjacent`, `paraphrase`, `lexical_trap` или `background` |
-| `target_vacancy` | `vNN` для всех типов, кроме фоновых; у фоновых `null` |
-| `role_category`, `role_label`, `domain` | роль из `prep/profile_catalog.js`; `domain`: `it`, `finance` или `other` |
-| `years_experience` | стаж по замыслу, лет |
-| `near` | для близких: `{"kind":"skill_analog","replaced":…,"with":…}` или `{"kind":"less_experience","required_years":…,"years":…}`; иначе `null` |
-| `shared_with_vacancy` | для смежных и ловушек: навыки, общие с вакансией; иначе `null` |
-| `paraphrased` | для пересказов: как выражен каждый обязательный навык — `{"as":"alt","text":…}` (другая форма в навыках) или `{"as":"task","text":…}` (задача в опыте) |
-| `lacks` | для ловушек: навыки, которых в профиле нет |
-| `lexical_overlap` | число общих основ слов (от 3 букв, без служебных) с текстом целевой вакансии; у фоновых `null` |
-| `incomplete` | `empty_skills`, `empty_descriptions`, `empty_summary` (по 10 профилей) или `null` |
-| `contradiction` | `overlapping_periods`, `end_before_start`, `senior_one_year` (по 5) или `null` |
-| `namesake_group` | `n01`…`n10` у 10 пар с одинаковым `display_name` и разной ролью; иначе `null` |
-| `hyphen_title` | заголовок содержит слово через дефис |
-| `skills_only_in_experience` | навыки, которые есть только в описании опыта, а в `skills` отсутствуют |
-| `has_education` | есть ли записи `education` |
+| `id` | as in `data/profiles.jsonl` |
+| `display_name` | an invented "first name last name" from common Russian names; only here, the profile schema has no names |
+| `type` | `strong`, `near`, `adjacent`, `paraphrase`, `lexical_trap` or `background` |
+| `target_vacancy` | `vNN` for all types except background; `null` for background profiles |
+| `role_category`, `role_label`, `domain` | role from `prep/profile_catalog.js`; `domain`: `it`, `finance` or `other` |
+| `years_experience` | years of experience by design |
+| `near` | for near profiles: `{"kind":"skill_analog","replaced":…,"with":…}` or `{"kind":"less_experience","required_years":…,"years":…}`; otherwise `null` |
+| `shared_with_vacancy` | for adjacent profiles and lexical traps: skills in common with the vacancy; otherwise `null` |
+| `paraphrased` | for paraphrases: how each required skill is expressed — `{"as":"alt","text":…}` (another form in the skills) or `{"as":"task","text":…}` (a task in the experience) |
+| `lacks` | for lexical traps: skills that the profile does not have |
+| `lexical_overlap` | number of word stems in common with the text of the target vacancy (3 letters or longer, without function words); `null` for background profiles |
+| `incomplete` | `empty_skills`, `empty_descriptions`, `empty_summary` (10 profiles each) or `null` |
+| `contradiction` | `overlapping_periods`, `end_before_start`, `senior_one_year` (5 each) or `null` |
+| `namesake_group` | `n01`…`n10` for 10 pairs with the same `display_name` and different roles; otherwise `null` |
+| `hyphen_title` | the title contains a hyphenated word |
+| `skills_only_in_experience` | skills that are only in the experience descriptions and not in `skills` |
+| `has_education` | whether there are `education` entries |
 
-## 4. Как поля попадают в v1
+## 4. How the fields get into v1
 
-v1 получает кандидата в виде объекта со своими полями (`normalizeCandidate` и `candidateText`, строки 331–366 движка). Преобразование выполняет `toLomoRow` в [harness/lib/lomo_row.js](../harness/lib/lomo_row.js). Как Python-методы собирают текст профиля, описано в `docs/METHODS.md`, раздел 3.
+v1 gets a candidate as an object with its own fields (`normalizeCandidate` and `candidateText`, lines 331–366 of the engine). `toLomoRow` in [harness/lib/lomo_row.js](../harness/lib/lomo_row.js) does the conversion. `docs/METHODS.md`, section 3, describes how the Python methods build the profile text.
 
-| Общий формат | Поле кандидата v1 | Как используется в v1 |
+| Shared format | v1 candidate field | How v1 uses it |
 |---|---|---|
-| `id` | `id`, `public_id` | идентификатор |
-| `title` | `job_title` | текст кандидата |
-| `skills` | `skills` = `skills.join(', ')` | текст кандидата; токены из отраслевых кластеров получают вес ×2,5 |
-| `summary` | `about` | текст кандидата |
-| `experience[]` | `work_exp[] = {company, role, period, desc}`; `period` = `"<start_year>–<end_year или н.в.>"` | текст кандидата: `role`, `company`, `desc`; `period` в балле не участвует |
-| компания записи с `end_year: null` | `current_job` | текст кандидата |
-| `education[0].university` | `edu_place` | текст кандидата |
-| `education[*].program`, `degree`, вузы со 2-го | **не передаются**: у v1 одно поле `edu_place` | — |
-| `grade` | `grade` (`null` → `''`) | множитель грейда и текст кандидата |
-| `format` | `work_format` (`null` → `''`) | текст кандидата; фильтр по формату отключён (`docs/HARNESS.md`) |
-| `salary_rub` | **не передаётся**, `salary_expectations = ''` | так отключаются зарплатный фильтр и штраф (`docs/HARNESS.md`) |
-| `lomo_level` | `lomo_level` | `is_verified` (фильтр отключён) |
-| `lomo_level` | `pass_status`, `work_status` (допущение обёртки) | уровень ≥ 2 → `pass_status = 'verified'`, уровень 3 → ещё `work_status = 'verified'`; остальные статусы `null`. Отсюда `verification_level` и бонус за верификацию |
-| — | `full_name`, `location`, `vacancies`, `edu_year`, `avatar_url` = `''`; `looking_for_work = false`; `updated_at = null` | в общем формате этих полей нет; `looking_for_work = false` даёт бонус за активный поиск 0 у всех |
+| `id` | `id`, `public_id` | identifier |
+| `title` | `job_title` | candidate text |
+| `skills` | `skills` = `skills.join(', ')` | candidate text; tokens from domain clusters get weight ×2.5 |
+| `summary` | `about` | candidate text |
+| `experience[]` | `work_exp[] = {company, role, period, desc}`; `period` = `"<start_year>–<end_year or н.в.>"` (`н.в.` = "to present") | candidate text: `role`, `company`, `desc`; `period` is not used in the score |
+| company of the entry with `end_year: null` | `current_job` | candidate text |
+| `education[0].university` | `edu_place` | candidate text |
+| `education[*].program`, `degree`, universities from the 2nd on | **not passed**: v1 has one field `edu_place` | — |
+| `grade` | `grade` (`null` → `''`) | grade multiplier and candidate text |
+| `format` | `work_format` (`null` → `''`) | candidate text; the format filter is turned off (`docs/HARNESS.md`) |
+| `salary_rub` | **not passed**, `salary_expectations = ''` | this turns off the salary filter and the salary penalty (`docs/HARNESS.md`) |
+| `lomo_level` | `lomo_level` | `is_verified` (the filter is turned off) |
+| `lomo_level` | `pass_status`, `work_status` (harness assumption) | level ≥ 2 → `pass_status = 'verified'`; level 3 → also `work_status = 'verified'`; the other statuses are `null`. From this come `verification_level` and the verification bonus |
+| — | `full_name`, `location`, `vacancies`, `edu_year`, `avatar_url` = `''`; `looking_for_work = false`; `updated_at = null` | the shared format has no such fields; `looking_for_work = false` gives an active-search bonus of 0 to all |
 
 ## 5. `runs/<method>.jsonl`
 
-Одна строка на вакансию:
+One line per vacancy:
 
 ```json
 {"vacancy_id":"fx-vac-01","engine":"backend_deterministic_v1","engine_returned":4,"ranked":[{"profile_id":"fx-A","score":99,"rank":1},…]}
 ```
 
-| Поле | Значение |
+| Field | Value |
 |---|---|
-| `vacancy_id` | `id` вакансии |
-| `engine` | `backend_deterministic_v1` (v1) или `tfidf`, `bm25`, `e5` (Python-методы) |
-| `engine_returned` | сколько профилей вернула сама функция метода. У v1 это не больше 40: остальные до конца списка досчитаны обёрткой теми же функциями движка (`docs/HARNESS.md`, раздел 4). Python-методы ранжируют всех, у них это 360 |
-| `ranked` | **все** профили из `profiles.jsonl`, по одному разу, в порядке метода |
-| `ranked[].rank` | 1…N, позиция в порядке метода |
-| `ranked[].score` | целое число 0–99 по шкале метода. Балл нормирован относительно лучшего кандидата **этой** вакансии (`docs/METHODS.md`, разделы 2 и 4), поэтому между вакансиями и между методами баллы напрямую не сравнимы; сравнивать стоит места. У v1 для профилей за пределами `engine_returned` — балл, который движок дал бы без отсечения (обычно ≤ 5 или за пределами top-40) |
+| `vacancy_id` | vacancy `id` |
+| `engine` | `backend_deterministic_v1` (v1) or `tfidf`, `bm25`, `e5` (Python methods) |
+| `engine_returned` | how many profiles the method function itself returned. For v1, this is at most 40: the harness computes the rest of the list with the same engine functions (`docs/HARNESS.md`, section 4). The Python methods rank all profiles, so for them this is 360 |
+| `ranked` | **all** profiles from `profiles.jsonl`, once each, in the method order |
+| `ranked[].rank` | 1…N, position in the method order |
+| `ranked[].score` | integer 0–99 on the method scale. The score is normalized relative to the best candidate of **this** vacancy (`docs/METHODS.md`, sections 2 and 4). Therefore scores are not directly comparable between vacancies or between methods; compare ranks instead. For v1 profiles beyond `engine_returned`, this is the score that the engine would give without the cut-off (usually ≤ 5 or outside the top 40) |
 
-Имя файла: `<out>/<method>.jsonl`, по умолчанию `runs/<method>.jsonl`. Смоук-тест пишет в `runs/smoke/`.
+File name: `<out>/<method>.jsonl`, by default `runs/<method>.jsonl`. The smoke test writes to `runs/smoke/`.
 
-## 6. Фикстуры смоук-теста (`data/fixtures/`)
+## 6. Smoke-test fixtures (`data/fixtures/`)
 
-- Вакансия `fx-vac-01`: короткий текст вакансии Python-разработчика.
-- Профили `fx-A` … `fx-D` построены по коротким описаниям: первый элемент описания → `title` (он же `experience[0].role`), перечисленные технологии → `skills`, стаж → `experience[0].start_year` при `end_year: null`. Взяты годы A 2023, B 2024, C 2022, D 2022.
-- Стаж «2.5 года» (B) целыми годами не выражается, поэтому взят 2024. Период v1 в балле не использует.
-- Всё, чего в описаниях нет, оставлено пустым и одинаковым у всех четырёх: `company: ""`, `description: ""`, `summary: ""`, `education: []`, `grade: null`, `format: null`, `salary_rub: null`, `lomo_level: 0`.
+- Vacancy `fx-vac-01`: a short text of a Python developer vacancy.
+- Profiles `fx-A` … `fx-D` are built from short descriptions: the first item of the description → `title` (also `experience[0].role`), the listed technologies → `skills`, the years of experience → `experience[0].start_year` with `end_year: null`. The years used: A 2023, B 2024, C 2022, D 2022.
+- The experience "2.5 years" (B) cannot be expressed in whole years, so 2024 is used. v1 does not use the period in the score.
+- Everything that the descriptions do not have is left empty and the same for all four: `company: ""`, `description: ""`, `summary: ""`, `education: []`, `grade: null`, `format: null`, `salary_rub: null`, `lomo_level: 0`.

@@ -7,18 +7,18 @@
   "tfidf": {
     "profiles": 360,
     "vacancies": 30,
-    "index_s": 0.0178,
-    "query_mean_ms": 0.67,
-    "query_max_ms": 2.21,
-    "cold_mean_ms": 18.5
+    "index_s": 0.0101,
+    "query_mean_ms": 0.43,
+    "query_max_ms": 0.89,
+    "cold_mean_ms": 10.6
   },
   "bm25": {
     "profiles": 360,
     "vacancies": 30,
-    "index_s": 0.4873,
-    "query_mean_ms": 13.73,
-    "query_max_ms": 55.18,
-    "cold_mean_ms": 501.1
+    "index_s": 0.4309,
+    "query_mean_ms": 10.79,
+    "query_max_ms": 19.32,
+    "cold_mean_ms": 441.6
   },
   "e5": {
     "max_seq_length": 512,
@@ -56,13 +56,13 @@
     },
     "model": "intfloat/multilingual-e5-base",
     "model_revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
-    "model_load_s": 2.92,
+    "model_load_s": 2.7,
     "torch_threads": 4,
     "profiles": 360,
     "vacancies": 30,
-    "index_s": 28.9747,
-    "query_mean_ms": 368.49,
-    "query_max_ms": 517.11,
-    "cold_mean_ms": 29343.2
+    "index_s": 19.2867,
+    "query_mean_ms": 387.31,
+    "query_max_ms": 529.76,
+    "cold_mean_ms": 19674.0
   }
 }

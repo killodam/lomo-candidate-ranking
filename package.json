@@ -15,6 +15,7 @@
     "methods": ".venv/bin/python methods/run_methods.py",
     "build:pool": "node prep/build_pool.js",
     "sanity": "node harness/sanity_table.js",
-    "evaluate": ".venv/bin/python analysis/evaluate.py"
+    "evaluate": ".venv/bin/python analysis/evaluate.py",
+    "human-check": ".venv/bin/python analysis/human_check.py"
   }
 }

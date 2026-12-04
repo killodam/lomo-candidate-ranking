@@ -1,118 +1,118 @@
-# Методы ранжирования
+# Ranking methods
 
-В сравнении четыре метода: бейзлайн v1 (Node) и три метода на Python — TF-IDF, BM25 и плотные эмбеддинги e5. Каждый ранжирует все 360 профилей для каждой из 30 вакансий и пишет `runs/<name>.jsonl` в общем формате (`docs/DATA_SCHEMA.md`, раздел 5).
+The comparison has four methods: the v1 baseline (Node) and three Python methods — TF-IDF, BM25 and dense e5 embeddings. Each method ranks all 360 profiles for each of the 30 vacancies and writes `runs/<name>.jsonl` in the shared format (`docs/DATA_SCHEMA.md`, section 5).
 
-## 1. Окружение и запуск
+## 1. Environment and running
 
 ```bash
-bash reproduce.sh                                    # всё по порядку, с установкой окружения (README.md)
+bash reproduce.sh                                    # everything in order, including environment setup (README.md)
 node harness/run.js --engine all                     # v1 → runs/backend_deterministic_v1.jsonl
-.venv/bin/python methods/run_methods.py              # tfidf, bm25, e5; или: run_methods.py tfidf bm25
+.venv/bin/python methods/run_methods.py              # tfidf, bm25, e5; or: run_methods.py tfidf bm25
 ```
 
-- v1 запускается обёрткой на встроенных модулях Node, `npm install` не нужен (`docs/HARNESS.md`).
-- Версии Python-зависимостей закреплены в `requirements.txt`. Проверено на Python 3.10.11. Папка `.venv/` в git не входит.
-- Модель e5 при первом запуске скачивается с Hugging Face (1,1 ГБ) в `~/.cache/huggingface`. Версия файлов модели закреплена коммитом `d128750597153bb5987e10b1c3493a34e5a4502a` (`E5_REVISION` в `methods/run_methods.py`), поэтому обновление модели на Hugging Face результаты не меняет.
-- Время работы и число обрезанных текстов скрипт пишет в `runs/methods_stats.json`.
+- The harness runs v1 on built-in Node modules; `npm install` is not needed (`docs/HARNESS.md`).
+- The versions of the Python dependencies are pinned in `requirements.txt`. Tested on Python 3.10.11. The folder `.venv/` is not in git.
+- On the first run, the e5 model is downloaded from Hugging Face (1.1 GB) into `~/.cache/huggingface`. The version of the model files is pinned to the commit `d128750597153bb5987e10b1c3493a34e5a4502a` (`E5_REVISION` in `methods/run_methods.py`). Therefore an update of the model on Hugging Face does not change the results.
+- The script writes the running time and the number of truncated texts to `runs/methods_stats.json`.
 
-| Файл | Назначение |
+| File | Purpose |
 |---|---|
-| `engines/backend_deterministic_v1.js` | бейзлайн v1, без изменений (`engines/SOURCES.md`) |
-| `harness/` | запуск v1 на общих данных (`docs/HARNESS.md`) |
-| `methods/common.py` | загрузка данных, текст профиля, токенизация, запись `runs/<name>.jsonl` с проверкой формата |
-| `methods/run_methods.py` | методы `tfidf`, `bm25`, `e5` и замер времени |
+| `engines/backend_deterministic_v1.js` | the v1 baseline, unchanged (`engines/SOURCES.md`) |
+| `harness/` | runs v1 on the shared data (`docs/HARNESS.md`) |
+| `methods/common.py` | data loading, profile text, tokenization, writing `runs/<name>.jsonl` with a format check |
+| `methods/run_methods.py` | the methods `tfidf`, `bm25`, `e5` and time measurement |
 
-## 2. Бейзлайн v1
+## 2. The v1 baseline
 
-v1 — детерминированная функция ранжирования `backend-deterministic-v1` (`engines/backend_deterministic_v1.js`, 510 строк). Она сравнивает наборы токенов вакансии и кандидата, умножает сходство на коэффициент грейда и добавляет бонусы. Ссылки вида `v1:172` — номера строк в файле.
+v1 is the deterministic ranking function `backend-deterministic-v1` (`engines/backend_deterministic_v1.js`, 510 lines). It compares the token sets of the vacancy and the candidate, multiplies the similarity by a grade coefficient and adds bonuses. References like `v1:172` are line numbers in the file.
 
-**Токенизация** (`tokenize`, v1:172-187). Знаки препинания заменяются пробелами, текст делится на слова. Каждое слово приводится к нижнему регистру; `c++` → `cpp`, `c#` → `csharp`, `.net` → `dotnet`; удаляются все символы, кроме букв, цифр и `# . + _ -`. Дефис сохраняется, поэтому «Python-разработчик» — один токен. Затем слово заменяется по словарю синонимов `SYNONYMS` (v1:1-71): например, `питон` → `python`, `k8s` → `kubernetes`, `мсфо` → `ifrs`, `аудитор` → `аудит`. Токены короче 2 символов и стоп-слова (v1:109-115: «и», «опыт», «требования», «разработка» и др.) отбрасываются. У кириллических токенов простой стеммер `stemRu` (v1:154-170) отрезает одно окончание из фиксированного списка.
+**Tokenization** (`tokenize`, v1:172-187). Punctuation marks are replaced with spaces, and the text is split into words. Each word is converted to lower case; `c++` → `cpp`, `c#` → `csharp`, `.net` → `dotnet`; all characters except letters, digits and `# . + _ -` are removed. The hyphen is kept, so «Python-разработчик» ("Python developer") is one token. Then the word is replaced by the synonym dictionary `SYNONYMS` (v1:1-71): for example, `питон` → `python`, `k8s` → `kubernetes`, `мсфо` → `ifrs` (IFRS), `аудитор` → `аудит` ("auditor" → "audit"). Tokens shorter than 2 characters and stop words (v1:109-115: «и», «опыт», «требования», «разработка» ("and", "experience", "requirements", "development") and others) are dropped. For Cyrillic tokens, a simple stemmer `stemRu` (v1:154-170) cuts off one ending from a fixed list.
 
-**Подразумеваемые навыки** (`expandImplied`, v1:265-276). Словарь `IMPLIED` (v1:73-91) добавляет связанные токены: `django` → `python`, `backend`; `postgresql` → `sql`, `database`; `аудит` → `финансы`, `отчетность` и т. д. Токен, который есть в тексте, получает вес 1; токен, который только подразумевается, — 0,6.
+**Implied skills** (`expandImplied`, v1:265-276). The dictionary `IMPLIED` (v1:73-91) adds related tokens: `django` → `python`, `backend`; `postgresql` → `sql`, `database`; `аудит` → `финансы`, `отчетность` ("audit" → "finance", "reporting"), and so on. A token that occurs in the text gets weight 1; a token that is only implied gets 0.6.
 
-**Вектор текста** (`weightedTfFromMap`, v1:278-288). Каждый **уникальный** токен входит в вектор с весом 1 или 0,6. Повторы слова вес не увеличивают, IDF нет. Токены из отраслевых кластеров `CLUSTERS` (v1:93-102: frontend, backend, data, devops, finance, hr, marketing, legal) умножаются на 2,5. Веса делятся на их сумму.
+**Text vector** (`weightedTfFromMap`, v1:278-288). Each **unique** token enters the vector with weight 1 or 0.6. Repeats of a word do not increase its weight, and there is no IDF. Tokens from the domain clusters `CLUSTERS` (v1:93-102: frontend, backend, data, devops, finance, hr, marketing, legal) are multiplied by 2.5. The weights are divided by their sum.
 
-**Текст кандидата** (`candidateText`, v1:352-366): имя, должность, текущая компания, навыки, «о себе», желаемые вакансии, город, грейд, формат работы, вуз, затем роль, компания и описание каждого места работы. Какие из этих полей заполнены в эксперименте, показано в `docs/DATA_SCHEMA.md`, раздел 4.
+**Candidate text** (`candidateText`, v1:352-366): name, job title, current company, skills, "about me", desired vacancies, city, grade, work format, university, and then the role, company and description of each job. `docs/DATA_SCHEMA.md`, section 4, shows which of these fields are filled in the experiment.
 
-**Балл** (`scoreCandidate`, v1:368-419):
+**Score** (`scoreCandidate`, v1:368-419):
 
-1. Основа: косинусная близость векторов вакансии и кандидата × коэффициент грейда × 100. Грейд вакансии определяется по её тексту (`detectGradeFromText`, v1:255-263: «тимлид», «senior», «мидл», «джун», «стажёр» и т. п.). Коэффициент (`gradeMultiplier`, v1:307-317): грейды совпадают — 1,25, отличаются на одну ступень — 1,05, на две — 0,85, на три и больше — 0,65; если грейд вакансии или кандидата неизвестен — 1.
-2. Зарплатный штраф: если кандидат ждёт больше бюджета из текста вакансии, балл снижается не больше чем на 15. В эксперименте отключён (`docs/HARNESS.md`, раздел 5).
-3. Бонусы, вместе не больше 25:
-   - отраслевой: для каждой отрасли, найденной в тексте вакансии, считается число токенов кандидата из её кластера; бонус = min(число / 3 × 8, 12), берётся лучшая отрасль;
-   - за верификацию: 4, 8 или 12 при 1, 2 или 3 проверенных документах. В эксперименте у всех профилей 4;
-   - за активный поиск работы: 4. В эксперименте у всех 0.
-4. Итог: max(0, основа − штраф + бонусы).
+1. Base: cosine similarity of the vacancy and candidate vectors × grade coefficient × 100. The vacancy grade is detected from the vacancy text (`detectGradeFromText`, v1:255-263: «тимлид», «senior», «мидл», «джун», «стажёр» ("team lead", "senior", "middle", "junior", "intern") and similar). The coefficient (`gradeMultiplier`, v1:307-317): grades are equal — 1.25; they differ by one step — 1.05; by two steps — 0.85; by three or more — 0.65; if the vacancy grade or the candidate grade is unknown — 1.
+2. Salary penalty: if the candidate expects more than the budget from the vacancy text, the score goes down by at most 15. In the experiment, it is turned off (`docs/HARNESS.md`, section 5).
+3. Bonuses, at most 25 in total:
+   - domain bonus: for each domain found in the vacancy text, the function counts the candidate tokens from the cluster of that domain; bonus = min(count / 3 × 8, 12); the best domain is used;
+   - verification bonus: 4, 8 or 12 for 1, 2 or 3 verified documents. In the experiment, all profiles get 4;
+   - active job search bonus: 4. In the experiment, all profiles get 0.
+4. Total: max(0, base − penalty + bonuses).
 
-**Порядок и шкала** (`matchCandidates`, v1:457-503; `normalizeScores`, v1:446-455). Кандидаты сортируются по итоговому баллу. Затем баллы переводятся в шкалу 1–99 относительно лучшего кандидата: лучший получает 99, 92, 84 или 74 в зависимости от его балла (≥ 60, ≥ 40, ≥ 20, меньше 20), остальные — пропорционально. Публичная функция возвращает top-40 и отбрасывает кандидатов с баллом ≤ 5. Обёртка досчитывает полный рейтинг теми же функциями движка (`docs/HARNESS.md`, раздел 4).
+**Order and scale** (`matchCandidates`, v1:457-503; `normalizeScores`, v1:446-455). Candidates are sorted by the total score. Then the scores are converted to a 1–99 scale relative to the best candidate. The best candidate gets 99, 92, 84 or 74, depending on its score (≥ 60, ≥ 40, ≥ 20, less than 20); the others get proportional values. The public function returns the top 40 and drops candidates with a score ≤ 5. The harness computes the full ranking with the same engine functions (`docs/HARNESS.md`, section 4).
 
-**Что в эксперименте отключено:** жёсткие фильтры (только верифицированные, только активные, формат работы, зарплата) и зарплатный штраф (`docs/HARNESS.md`, раздел 5). Множитель грейда и бонусы работают как в коде.
+**What is turned off in the experiment:** the hard filters (verified only, active only, work format, salary) and the salary penalty (`docs/HARNESS.md`, section 5). The grade multiplier and the bonuses work as in the code.
 
-## 3. Тексты для Python-методов
+## 3. Texts for the Python methods
 
-**Вакансия** — поле `text` из `data/vacancies.jsonl`. v1 получает ту же строку (`harness/lib/lomo_row.js`, `vacancyQuery`).
+**Vacancy** — the field `text` from `data/vacancies.jsonl`. v1 gets the same string (`harness/lib/lomo_row.js`, `vacancyQuery`).
 
-**Профиль** собирается из полей, которые v1 использует в тексте кандидата (`docs/DATA_SCHEMA.md`, раздел 4). Каждое поле идёт с новой строки, пустые поля пропускаются. Порядок:
+**Profile** — built from the fields that v1 uses in the candidate text (`docs/DATA_SCHEMA.md`, section 4). Each field starts on a new line; empty fields are skipped. The order:
 
-1. `title` (в v1 `job_title`);
-2. `skills` через «, » (в v1 `skills`);
-3. для каждого места работы по порядку в профиле: `role`, `company`, `description` (в v1 `work_exp[].role/company/desc`);
-4. `education[0].university` (в v1 `edu_place`; остальные записи об образовании v1 не получает);
-5. `summary` (в v1 `about`).
+1. `title` (`job_title` in v1);
+2. `skills` joined with `", "` (`skills` in v1);
+3. for each job, in the order of the profile: `role`, `company`, `description` (`work_exp[].role/company/desc` in v1);
+4. `education[0].university` (`edu_place` in v1; v1 does not get the other education entries);
+5. `summary` (`about` in v1).
 
-Отличия от текста кандидата в v1:
+Differences from the candidate text in v1:
 
-- `grade` и `format` в текст не входят. v1 добавляет их в текст кандидата, но в эксперименте фильтры по ним отключены.
-- `current_job` отдельно не добавляется: компания текущего места работы уже есть в пункте 3.
+- `grade` and `format` are not in the text. v1 adds them to the candidate text, but in the experiment the filters on them are turned off.
+- `current_job` is not added separately: the company of the current job is already in item 3.
 
-Сборку текста делает `profile_text` в `methods/common.py`.
+The function `profile_text` in `methods/common.py` builds the text.
 
-## 4. Python-методы
+## 4. Python methods
 
-| Метод | Как устроен |
+| Method | How it works |
 |---|---|
-| `tfidf` | `sklearn.feature_extraction.text.TfidfVectorizer` с параметрами по умолчанию (`smooth_idf`, `norm="l2"`). Токены — слова `\w+` в нижнем регистре (`tokenize` в `common.py`). Словарь и IDF строятся по 360 профилям. Балл — косинусная близость вектора вакансии и вектора профиля |
-| `bm25` | `rank_bm25.BM25Okapi` с параметрами по умолчанию (`k1=1.5`, `b=0.75`, `epsilon=0.25`). Токены те же, затем стемминг Snowball (`snowballstemmer`): слова с кириллицей — русским стеммером, слова из латинских букв — английским, остальные (цифры, смешанные) без изменений. Корпус — 360 профилей, запрос — текст вакансии |
-| `e5` | `intfloat/multilingual-e5-base` через `sentence-transformers` 3.3.1 на CPU. Тексты кодируются с префиксами `"query: "` (вакансия) и `"passage: "` (профиль), эмбеддинги нормированы. Балл — косинусная близость |
+| `tfidf` | `sklearn.feature_extraction.text.TfidfVectorizer` with default parameters (`smooth_idf`, `norm="l2"`). Tokens are `\w+` words in lower case (`tokenize` in `common.py`). The vocabulary and IDF are built on the 360 profiles. Score: cosine similarity of the vacancy vector and the profile vector |
+| `bm25` | `rank_bm25.BM25Okapi` with default parameters (`k1=1.5`, `b=0.75`, `epsilon=0.25`). The same tokens, then Snowball stemming (`snowballstemmer`): words with Cyrillic letters go through the Russian stemmer, words of Latin letters through the English stemmer, the others (digits, mixed) stay unchanged. Corpus: the 360 profiles; query: the vacancy text |
+| `e5` | `intfloat/multilingual-e5-base` through `sentence-transformers` 3.3.1 on CPU. Texts are encoded with the prefixes `"query: "` (vacancy) and `"passage: "` (profile); the embeddings are normalized. Score: cosine similarity |
 
-Общее для всех трёх:
+Common to all three:
 
-- Профили сортируются по баллу по убыванию. При равенстве сохраняется порядок `data/profiles.jsonl` (стабильная сортировка).
-- `score` в выходном файле — балл, приведённый к шкале 0–99 относительно лучшего профиля вакансии (`round(99 × балл / максимум)`), как у v1. Поэтому баллы разных вакансий и методов напрямую не сравнимы, сравнивать стоит места.
-- `engine_returned` равен числу профилей: методы ранжируют всех.
+- Profiles are sorted by score in descending order. For equal scores, the order of `data/profiles.jsonl` is kept (stable sort).
+- `score` in the output file is the score converted to a 0–99 scale relative to the best profile of the vacancy (`round(99 × score / maximum)`), as in v1. Therefore scores of different vacancies and methods are not directly comparable; compare ranks instead.
+- `engine_returned` equals the number of profiles: the methods rank all profiles.
 
-## 5. Обрезка длинных текстов в e5
+## 5. Truncation of long texts in e5
 
-Модель обрезает вход до `max_seq_length = 512` токенов, включая служебные. Длина посчитана токенизатором модели вместе с префиксом:
+The model truncates the input to `max_seq_length = 512` tokens, including special tokens. The lengths were counted with the model tokenizer, including the prefix:
 
-| Тексты | Длиннее 512 токенов | Самый длинный |
+| Texts | Longer than 512 tokens | Longest |
 |---|---|---|
-| вакансии | **12 из 30**: v01, v02, v03, v05, v06, v07, v14, v15, v17, v18, v23, v30 | 826 токенов |
-| профили | **0 из 360** | 279 токенов |
+| vacancies | **12 of 30**: v01, v02, v03, v05, v06, v07, v14, v15, v17, v18, v23, v30 | 826 tokens |
+| profiles | **0 of 360** | 279 tokens |
 
-У этих 12 вакансий модель не видит конец текста. Обычно там последние требования, «будет плюсом» и строка «Ключевые навыки». Кириллица дробится на токены мельче латиницы, поэтому лимит в 512 токенов наступает уже на текстах короче 2000 символов: v01 длиной 1828 символов тоже обрезана.
+For these 12 vacancies, the model does not see the end of the text. Usually the end holds the last requirements, the «будет плюсом» ("nice to have") part and the line «Ключевые навыки» ("Key skills"). Cyrillic text splits into smaller tokens than Latin text, so the 512-token limit is reached already on texts shorter than 2000 characters: v01, with 1828 characters, is also truncated.
 
-## 6. Время ранжирования
+## 6. Ranking time
 
-Замер на CPU: Apple M3, macOS, Python 3.10.11, torch использует 4 потока. Время — среднее по 30 вакансиям при 360 профилях.
+Measured on CPU: Apple M3, macOS, Python 3.10.11, torch uses 4 threads. The time is the mean over 30 vacancies with 360 profiles.
 
-| Метод | Индекс по 360 профилям, один раз | Одна вакансия при готовом индексе | Одна вакансия «с нуля» (индекс + запрос) |
+| Method | Index over 360 profiles, once | One vacancy with a ready index | One vacancy "from scratch" (index + query) |
 |---|---:|---:|---:|
-| `tfidf` | 0,010 с | 0,45 мс | 10,4 мс |
-| `bm25` | 0,42 с | 10,6 мс | 0,43 с |
-| `e5` | 14,4 с (кодирование профилей) | 333 мс | 14,7 с |
+| `tfidf` | 0.010 s | 0.45 ms | 10.4 ms |
+| `bm25` | 0.42 s | 10.6 ms | 0.43 s |
+| `e5` | 14.4 s (encoding the profiles) | 333 ms | 14.7 s |
 
-- **Индекс:** для `tfidf` — `fit_transform` по профилям, для `bm25` — токенизация, стемминг и построение `BM25Okapi`, для `e5` — кодирование 360 профилей. Загрузка модели e5 (около 5–10 с) и один прогревочный вызов в замер не входят.
-- **Одна вакансия:** обработка текста вакансии, расчёт баллов всех профилей и сортировка в запись выдачи.
-- **Для сравнения:** обёртка проходит 30 вакансий × 360 профилей у v1 примерно за 1,8 с, то есть около 60 мс на вакансию. В эту цифру входят вызов публичной функции, полный рейтинг и проверка согласованности (`docs/HARNESS.md`, раздел 4).
+- **Index:** for `tfidf` — `fit_transform` on the profiles; for `bm25` — tokenization, stemming and building `BM25Okapi`; for `e5` — encoding the 360 profiles. Loading the e5 model (about 5–10 s) and one warm-up call are not included in the measurement.
+- **One vacancy:** processing the vacancy text, computing the scores of all profiles, and sorting into an output record.
+- **For comparison:** the harness processes 30 vacancies × 360 profiles with v1 in about 1.8 s, that is, about 60 ms per vacancy. This number includes the call of the public function, the full ranking and the consistency check (`docs/HARNESS.md`, section 4).
 
-Таблица — один из запусков. Числа последнего запуска лежат в `runs/methods_stats.json`. От запуска к запуску они заметно меняются в зависимости от загрузки машины: в другом запуске кодирование профилей e5 заняло 22,8 с, одна вакансия — 380 мс. Сравнивать стоит порядок величин: tfidf — доли миллисекунды, bm25 — десятки миллисекунд, e5 — сотни миллисекунд на вакансию при готовом индексе и десятки секунд на кодирование профилей.
+The table shows one of the runs. The numbers of the last run are in `runs/methods_stats.json`. They change noticeably from run to run, depending on the machine load: in another run, encoding the profiles with e5 took 22.8 s, and one vacancy took 380 ms. Compare the orders of magnitude: tfidf takes fractions of a millisecond, bm25 tens of milliseconds, e5 hundreds of milliseconds per vacancy with a ready index and tens of seconds to encode the profiles.
 
-## 7. Известные ограничения
+## 7. Known limitations
 
-**e5 обрезает 12 вакансий из 30.** Модель видит только первые 512 токенов вместе с префиксом «query: ». Конец этих вакансий в балл не входит. Обычно там последние требования, «будет плюсом» и строка «Ключевые навыки»:
+**e5 truncates 12 vacancies of 30.** The model sees only the first 512 tokens, including the prefix "query: ". The end of these vacancies does not enter the score. Usually the end holds the last requirements, the «будет плюсом» ("nice to have") part and the line «Ключевые навыки» ("Key skills"):
 
-| Вакансия | Заголовок | Символов | Токенов e5 |
+| Vacancy | Title | Characters | e5 tokens |
 |---|---|---:|---:|
 | v01 | Junior Backend-разработчик (Python/Django) | 1828 | 523 |
 | v02 | Senior Python Developer | 2193 | 611 |
@@ -127,8 +127,8 @@ v1 — детерминированная функция ранжировани�
 | v23 | Global Financial Planning and Analysis Manager | 3015 | 727 |
 | v30 | BI-аналитик | 2717 | 682 |
 
-Профили короче лимита: самый длинный — 279 токенов, обрезок нет. Обрезаются и вакансии короче 2000 символов, например v01 и v17: кириллица дробится на токены мельче латиницы.
+The profiles are shorter than the limit: the longest has 279 tokens, so none is truncated. Vacancies shorter than 2000 characters are truncated too, for example v01 and v17: Cyrillic text splits into smaller tokens than Latin text.
 
-**Грейд и формат не входят в текст профиля Python-методов.** v1 добавляет `grade` и `work_format` в текст кандидата (`docs/DATA_SCHEMA.md`, раздел 4), а Python-методы — нет (раздел 3). Поэтому слова «Senior», «remote» и подобные в поле грейда и формата для Python-методов не совпадают со словами вакансии. В эксперименте фильтры по грейду и формату отключены. Но множитель грейда в v1 остаётся, поэтому сравнение с v1 по этой части не вполне равное.
+**Grade and format are not in the profile text of the Python methods.** v1 adds `grade` and `work_format` to the candidate text (`docs/DATA_SCHEMA.md`, section 4), but the Python methods do not (section 3). Therefore words like "Senior" or "remote" in the grade and format fields do not match the vacancy words for the Python methods. In the experiment, the filters on grade and format are turned off. But the grade multiplier in v1 stays, so on this point the comparison with v1 is not fully equal.
 
-**Банк фраз небольшой.** На роль приходится 5–10 фраз опыта и 3 фразы «о себе» (`prep/phrase_bank.json`). Профили одной роли часто повторяют одни и те же предложения. Вероятно, поэтому методам проще различать роли, чем кандидатов внутри роли: слова из банка встречаются у многих профилей, и их IDF ниже, чем был бы у разнообразных реальных резюме. Скорее всего, сильнее всего это влияет на tfidf и bm25. Отдельно это не измерялось.
+**The phrase bank is small.** Each role has 5–10 experience phrases and 3 "about me" phrases (`prep/phrase_bank.json`). Profiles of one role often repeat the same sentences. This is probably why it is easier for the methods to tell roles apart than to tell candidates apart within a role: words from the bank occur in many profiles, and their IDF is lower than it would be in diverse real resumes. Most likely, this affects tfidf and bm25 the most. This was not measured separately.

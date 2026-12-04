@@ -1,20 +1,20 @@
-# Протокол предразметки LLM
+# LLM pre-labeling protocol
 
-Предварительная разметка релевантности всех 502 пар «вакансия — кандидат» из `annotation/pool.csv` по шкале 0–3. Это первый шаг протокола «предразметка LLM + проверка человеком»: каждую оценку затем проверяет и при необходимости исправляет автор.
+This protocol describes the LLM pre-labeling of relevance for all 502 (vacancy, candidate) pairs in `annotation/pool.csv` on a 0–3 scale. It is the first step of the plan "LLM pre-labeling + human check". The plan was that the author then checks each score and corrects it where needed. In the end, the human check covered 80 pairs, not all 502 (section 10).
 
-## 1. Модель и дата
+## 1. Model and date
 
-- **Модель:** Claude Opus 5.5 (`claude-opus-5-5`, Anthropic). Так назвала себя каждая из шести копий модели, которые ставили оценки.
-- **Среда:** Claude Code, CLI на macOS.
-- **Дата:** 2026-11-23.
+- **Model:** Claude Opus 5.5 (`claude-opus-5-5`, Anthropic). Each of the six copies of the model that gave the scores reported this name.
+- **Environment:** Claude Code, CLI on macOS.
+- **Date:** 2026-11-23.
 
-## 2. Кто ставил оценки и почему так
+## 2. Who gave the scores, and why
 
-Синтетические профили и пул пар собраны в той же сессии Claude, которая организовала разметку. Поэтому эта сессия знает замысел генерации: какие профили задуманы сильными, какие ловушками и т. д. Если бы оценки ставила она, разметка была бы не слепой.
+The synthetic profiles and the pool of pairs were built in the same Claude session that organized the labeling. So this session knows the generation intent: which profiles were designed as strong, which as lexical traps, and so on. If this session had given the scores, the labeling would not be blind.
 
-Поэтому оценки ставили **шесть отдельных копий модели со свежим контекстом**. Им не передавались ни история сессии, ни замысел генерации. У каждой было по 5 вакансий:
+For this reason, **six separate copies of the model with a fresh context** gave the scores. They did not receive the session history or the generation intent. Each copy had 5 vacancies:
 
-| Разметчик | Вакансии | Пар |
+| Annotator | Vacancies | Pairs |
 |---|---|---:|
 | A | v01–v05 | 86 |
 | B | v06–v10 | 81 |
@@ -23,34 +23,38 @@
 | E | v21–v25 | 84 |
 | F | v26–v30 | 80 |
 
-Ограничения для разметчиков:
+Restrictions for the annotators:
 
-- Читать разрешено только `annotation/INSTRUCTION.md` и `annotation/pool.csv`.
-- Запрещено открывать другие файлы и папки проекта (`data/`, `runs/`, `prep/`, `docs/`, `methods/`, `harness/`, `engines/`, `annotation/pool_key.csv` и другие), смотреть историю git и искать по проекту.
-- `pool.csv` выводился на экран одной командой, которая показывает текст вакансии и все её профили с `pair_id`. Других скриптов для работы с парами не было.
-- Оценки скриптами, эвристиками, подсчётом совпадающих слов или эмбеддингами не ставились. Каждую оценку разметчик ставил сам, прочитав вакансию и профиль.
-- Четверо разметчиков (A, D, E, F) по своему желанию запускали ещё и скрипт проверки формата своего готового файла: каждая пара один раз, оценки 0–3. На оценки он не влиял.
-- Пятеро прямо сообщили, что открывали только эти два файла. Разметчик E написал, что проблем с доступом не было.
+- They were allowed to read only `annotation/INSTRUCTION.md` and `annotation/pool.csv`.
+- They were not allowed to open other files and folders of the project (`data/`, `runs/`, `prep/`, `docs/`, `methods/`, `harness/`, `engines/`, `annotation/pool_key.csv` and others), to look at the git history or to search the project.
+- `pool.csv` was printed with one command. This command shows the text of a vacancy and all its profiles with their `pair_id`. There were no other scripts for working with the pairs.
+- No score came from scripts, heuristics, counts of matching words or embeddings. The annotator gave each score itself after reading the vacancy and the profile.
+- Four annotators (A, D, E, F) also ran, on their own initiative, a script that checked the format of their finished file: each pair once, scores 0–3. This script did not affect the scores.
+- Five annotators stated explicitly that they opened only these two files. Annotator E wrote that there were no access problems.
 
-Организующая сессия оценки не ставила и не меняла. Она проверила файлы разметчиков на полноту и формат, собрала их в `llm_labels.csv` в порядке `pool.csv` и посчитала распределения.
+The organizing session did not give or change any scores. It checked the annotators' files for completeness and format, merged them into `llm_labels.csv` in the order of `pool.csv`, and computed the distributions.
 
-## 3. Инструкция
+## 3. Instruction
 
-Разметчики работали по `annotation/INSTRUCTION.md`. Ниже шкала и правила оттуда, дословно.
+The annotators worked from `annotation/INSTRUCTION.md`. The scale and the rules below are quoted from it word for word, in Russian. An English translation follows each quote.
 
-| Оценка | Что значит |
-|---|---|
-| 3 | пригласил бы на собеседование сразу |
-| 2 | скорее пригласил бы |
-| 1 | рассмотрел бы, если нет кандидатов лучше |
-| 0 | не стал бы рассматривать |
+| Score | Meaning (original wording) | English translation |
+|---|---|---|
+| 3 | пригласил бы на собеседование сразу | would invite to an interview right away |
+| 2 | скорее пригласил бы | would rather invite |
+| 1 | рассмотрел бы, если нет кандидатов лучше | would consider if there are no better candidates |
+| 0 | не стал бы рассматривать | would not consider |
 
 1. Сравнивайте опыт и навыки кандидата с обязанностями и обязательными требованиями вакансии.
+   *Compare the candidate's experience and skills with the duties and the must-have requirements of the vacancy.*
 2. Грейд, формат работы (офис, удалённо, гибрид) и зарплата на оценку не влияют, даже если они не совпадают с вакансией.
+   *Grade, work format (office, remote, hybrid) and salary do not affect the score, even if they do not match the vacancy.*
 3. Синонимы засчитываются. Навык может быть назван иначе: другим словом, сокращением («k8s» вместо «Kubernetes», «Postgres» вместо «PostgreSQL»), на другом языке или через выполненные задачи.
+   *Synonyms count. A skill can have a different name: another word, an abbreviation ("k8s" instead of "Kubernetes", "Postgres" instead of "PostgreSQL"), another language, or a description of tasks the candidate did.*
 4. Требования из раздела «будет плюсом» не обязательны. Если их нет, оценку не снижайте.
+   *Requirements from the «будет плюсом» ("nice to have") section are optional. If the candidate does not meet them, do not lower the score.*
 
-Чтобы шесть разметчиков понимали шкалу одинаково, им дана общая **рабочая трактовка шкалы**. При расхождении с INSTRUCTION.md главнее INSTRUCTION.md. Текст дословно:
+All six annotators received a common **working interpretation of the scale**, so that they would understand the scale in the same way. Where it differs from INSTRUCTION.md, INSTRUCTION.md takes precedence. The original text, word for word:
 
 > - 3 — кандидат закрывает все или почти все обязательные требования вакансии (засчитываются синонимы, другие названия и навыки, которые видны из описания задач), опыт той же направленности;
 > - 2 — закрывает большую часть обязательных требований, но есть заметный пробел: нет одного-двух важных навыков или опыта меньше требуемого;
@@ -58,31 +62,39 @@
 > - 0 — другая специализация или нет ключевой компетенции вакансии.
 > - Поле «Грейд», формат работы и зарплата на оценку не влияют. Если вакансия требует стаж, сравнивай его с годами работы в профиле.
 
-Правило для обоснования: одна короткая фраза до 12 слов. Если разметчик колебался между двумя соседними оценками, фраза начинается со слова «сомнение».
+English translation:
 
-## 4. Порядок работы
+> - 3 — the candidate meets all or almost all must-have requirements of the vacancy (synonyms, other names, and skills that are visible from the task descriptions count); experience in the same field;
+> - 2 — meets most must-have requirements, but there is a noticeable gap: one or two important skills are missing, or the experience is shorter than required;
+> - 1 — partial match: an adjacent role or many gaps, but some requirements are met;
+> - 0 — a different specialization, or the key competence of the vacancy is missing.
+> - The «Грейд» ("grade") field, work format and salary do not affect the score. If the vacancy requires a length of experience, compare it with the years of work in the profile.
 
-Каждый разметчик шёл по своим вакансиям по порядку:
+Rule for the rationale: one short phrase of at most 12 words. If the annotator hesitated between two neighbouring scores, the phrase starts with the word «сомнение» ("doubt"). In this protocol, a "doubt" or a "doubtful pair" is a pair whose rationale starts with this word. In `llm_labels.csv` the word is always followed by a colon («сомнение:»). In `llm_labels_rerun.csv` (section 9) it is followed by a comma («сомнение,»).
 
-1. Прочитал `annotation/INSTRUCTION.md`.
-2. Вывел пары одной вакансии.
-3. Прочитал вакансию целиком и выписал её обязательные требования и «будет плюсом». Эти заметки собраны без правок в `annotation/llm_requirements.md`.
-4. Прочитал каждый профиль этой вакансии и поставил оценку с обоснованием.
+## 4. Procedure
 
-## 5. Результаты
+Each annotator went through its vacancies in order:
 
-**Всего 502 пары.**
+1. Read `annotation/INSTRUCTION.md`.
+2. Printed the pairs of one vacancy.
+3. Read the whole vacancy and wrote down its must-have requirements and its «будет плюсом» ("nice to have") items. These notes are collected without edits in `annotation/llm_requirements.md`.
+4. Read each profile of this vacancy and gave a score with a rationale.
 
-| Оценка | 0 | 1 | 2 | 3 |
+## 5. Results
+
+**502 pairs in total.**
+
+| Score | 0 | 1 | 2 | 3 |
 |---|---:|---:|---:|---:|
-| Пар | 114 | 111 | 115 | 162 |
-| Доля | 22,7% | 22,1% | 22,9% | 32,3% |
+| Pairs | 114 | 111 | 115 | 162 |
+| Share | 22.7% | 22.1% | 22.9% | 32.3% |
 
-**Пар с пометкой «сомнение» — 118 (23,5%).**
+**Pairs marked with a doubt: 118 (23.5%).**
 
-По вакансиям:
+By vacancy (vacancy titles are kept in the original Russian):
 
-| Вакансия | Пар | 0 | 1 | 2 | 3 | «сомнение» |
+| Vacancy | Pairs | 0 | 1 | 2 | 3 | Doubt |
 |---|---:|---:|---:|---:|---:|---:|
 | v01 Junior Backend-разработчик (Python/Django) | 17 | 1 | 1 | 6 | 9 | 2 |
 | v02 Senior Python Developer | 16 | 2 | 5 | 4 | 5 | 5 |
@@ -115,106 +127,107 @@
 | v29 Главный специалист по ПОД/ФТ и ФРОМУ (юридические лица), Ozon Банк | 13 | 4 | 1 | 1 | 7 | 1 |
 | v30 BI-аналитик | 18 | 0 | 9 | 3 | 6 | 10 |
 
-## 6. Что проверить человеку в первую очередь
+## 6. What a human should check first
 
-Разметчики сами отметили места, где трактовка спорная. Решение по ним за автором.
+The annotators themselves marked the places where the interpretation is open to debate. The author decides on them.
 
-- **Стаж в шапке и в тексте требований расходится:** v02, v07, v22, v23, v29, v30. Разметчики сравнивали стаж с текстом требований. В v29 и v30 такие пары помечены «сомнением».
-- **v01:** стаж выше требуемого (1–3 года) оценку не снижал. Python-разработчики без Django получили 2.
-- **v03:** высшее техническое образование обязательно, но там, где образование не указано, оценка почти не снижалась. Разметчик F в v26–v30 тоже считал, что пустое поле образования — это нет данных, а не отсутствие образования.
-- **v06:** React Native и Expo в вакансии обязательны, поэтому сильный веб-разработчик без них получил 1.
-- **v07:** агентная разработка в вакансии — ключевое требование. Фронтендеры без неё получили 1, бэкендеры 0.
-- **v14 и v15:** нужные навыки есть в списке, но опыт описан о другом или по времени меньше требуемого. Таким парам поставлено 3 с «сомнением».
-- **v11–v15:** у двух кандидатов есть все навыки, но 1 год опыта при требуемых 3. Им поставлено 2 с «сомнением».
-- **v19:** ни у одного системного аналитика в пуле нет опыта с госорганами, хотя это обязательное требование. Поэтому оценок 3 в v19 нет. Требование к образованию почти не учитывалось.
-- **v24:** бухгалтер с МСФО, но без английского получил 2; если вдобавок около 2 лет опыта при требуемых 3 — получил 1.
-- **v25:** вакансия приглашает бухгалтеров, которые хотят перейти в аудит. Бухгалтерам поставлено 2, аудиторам 3.
-- **v27:** финансовые аналитики без кредитной работы с юрлицами получили 1, многие с «сомнением» между 0 и 1.
-- **v30:** кандидаты без ClickHouse, но с близким аналогом (Greenplum, «колоночные СУБД»), получили 3 с «сомнением».
-- **Навыки только в описании задач.** Их засчитывали по правилу 3 о синонимах.
-- **Профиль с полным совпадением навыков, но без описания задач в опыте:** 3 с «сомнением».
-- **a0151 (v10):** период работы «2024–2022», образование не указано, хотя вакансия его требует. Поставлено 3 с «сомнением».
+- **The required experience in the vacancy header differs from the one in the requirements text:** v02, v07, v22, v23, v29, v30. The annotators compared the candidate's experience with the requirements text. In v29 and v30 such pairs are marked with a doubt.
+- **v01:** experience above the required 1–3 years did not lower the score. Python developers without Django got 2.
+- **v03:** the vacancy requires a technical university degree. But where the profile gives no education, the score was lowered only a little. Annotator F (v26–v30) also treated an empty education field as missing data, not as the absence of a degree.
+- **v06:** the vacancy requires React Native and Expo. So a skilled web developer without them got 1.
+- **v07:** agentic development (daily work with AI coding agents) is a key requirement of the vacancy. Frontend developers without it got 1, backend developers got 0.
+- **v14 and v15:** the required skills are in the skill list, but the work experience is about something else or is shorter than required. Such pairs got 3 with a doubt.
+- **v11–v15:** two candidates have all the skills but 1 year of experience where 3 years are required. They got 2 with a doubt.
+- **v19:** no systems analyst in the pool has experience with government agencies, although the vacancy requires it. So v19 has no score 3. The education requirement was mostly not taken into account.
+- **v24:** an accountant with IFRS (МСФО) but without English got 2. An accountant who in addition had about 2 years of experience where 3 are required got 1.
+- **v25:** the vacancy invites accountants who want to move into audit. Accountants got 2, auditors got 3.
+- **v27:** financial analysts without credit work with legal entities got 1, many of them with a doubt between 0 and 1.
+- **v30:** candidates without ClickHouse but with a close alternative (Greenplum, «колоночные СУБД», "columnar DBMS") got 3 with a doubt.
+- **Skills named only in the task descriptions.** They were counted under rule 3 (synonyms).
+- **A profile whose skills match fully but whose jobs have no task descriptions:** 3 with a doubt.
+- **a0151 (v10):** the job period is "2024–2022" (the years are in reverse order), and the profile gives no education although the vacancy requires it. The score is 3 with a doubt.
 
-## 7. Ограничения
+## 7. Limitations
 
-- **Данные и разметку сделала одна модель.** Профили написаны Claude, и оценивала их та же модель, хоть и без знания замысла. Её привычки могут совпадать в обе стороны. Например, она может легче узнавать навыки в формулировках, которые сама же и писала. Поэтому проверка человеком обязательна.
-- **Шесть разметчиков — это одна модель с одинаковой инструкцией.** Их нельзя считать независимыми разметчиками. В первом прогоне каждую пару размечал один разметчик. Повторяемость измерена только на 109 парах второго файла (раздел 9).
-- **Рабочая трактовка шкалы добавлена организатором** поверх INSTRUCTION.md. Она могла сдвинуть границы между 1 и 2 и между 2 и 3.
-- **Один и тот же профиль встречается в пуле разных вакансий.** Разметчик C отметил, что сравнивал его с требованиями каждой вакансии отдельно.
+- **One model made both the data and the labels.** Claude wrote the profiles, and the same model scored them, although without knowledge of the generation intent. The habits of the model can act on both sides. For example, it may recognise skills more easily in wording that it wrote itself. This is why a human check is necessary. Section 10 describes the human check of 80 pairs.
+- **The six annotators are one model with the same instruction.** They cannot be treated as independent annotators. In the first run, one annotator labeled each pair. Repeatability was measured only on the 109 pairs of the second file (section 9).
+- **The organizing session added the working interpretation of the scale** on top of INSTRUCTION.md. It may have moved the boundaries between 1 and 2 and between 2 and 3.
+- **The same profile occurs in the pool of several vacancies.** Annotator C noted that it compared such a profile with the requirements of each vacancy separately.
 
-## 8. Файлы
+## 8. Files
 
-| Файл | Что внутри |
+| File | Contents |
 |---|---|
-| `annotation/llm_labels.csv` | `pair_id`, `llm_score` (0–3), `rationale`; 502 строки в порядке `pool.csv`; UTF-8 с BOM |
-| `annotation/llm_requirements.md` | обязательные требования каждой вакансии, как их выписали разметчики |
-| `annotation/llm_labels_rerun.csv` | повторная разметка 109 пар `sheet_second.csv` (раздел 9): `pair_id`, `llm_score`, `rationale` в порядке `sheet_second.csv`; UTF-8 с BOM |
-| `annotation/control.csv` | слепой контроль для автора: все 56 пар вакансий v05, v21 и v26 в формате `sheet_main.csv` (`pair_id`, «Вакансия», «Профиль», пустая «Оценка»), в порядке `sheet_main.csv`; без оценок и обоснований LLM; UTF-8 с BOM |
+| `annotation/llm_labels.csv` | `pair_id`, `llm_score` (0–3), `rationale`; 502 rows in the order of `pool.csv`; UTF-8 with BOM |
+| `annotation/llm_requirements.md` | the must-have requirements of each vacancy, as the annotators wrote them down |
+| `annotation/llm_labels_rerun.csv` | relabeling (rerun) of the 109 pairs of `sheet_second.csv` (section 9): `pair_id`, `llm_score`, `rationale` in the order of `sheet_second.csv`; UTF-8 with BOM |
+| `annotation/control.csv` | blind control for the author: all 56 pairs of vacancies v05, v21 and v26 in the format of `sheet_main.csv` (`pair_id`, `vacancy`, `profile`, empty `score`), in the order of `sheet_main.csv`; no LLM scores or rationales; UTF-8 with BOM |
+| `annotation/human_check.csv` | the author's blind scores for 80 pairs (section 10): `pair_id`, `human_score` (0–3) |
 
-Чтобы контроль был слепым, автору стоит разметить `control.csv` до того, как он увидит `llm_labels.csv` для этих трёх вакансий. После этого две разметки 56 пар можно сравнить.
+To keep the control blind, the author should label `control.csv` before seeing `llm_labels.csv` for these three vacancies. After that, the two sets of labels for the 56 pairs can be compared.
 
-## 9. Надёжность
+## 9. Reliability
 
-**Человеческая проверка не проводилась.** Ни одна из 502 оценок пока не проверена человеком, и `control.csv` не размечен. Всё, что сказано ниже, — согласие модели с самой собой, а не правильность оценок.
+**This section measures only the agreement of the model with itself, not the correctness of the scores.** When the rerun was made, no human had checked any of the 502 scores, and `control.csv` was not labeled. The human check came later and covered 80 pairs, not all 502 (section 10). `control.csv` is still not labeled.
 
-### 9.1. Как делалась повторная разметка
+### 9.1. How the relabeling was done
 
-- **Дата:** 2026-11-23. **Модель:** Claude Opus 5.5 (`claude-opus-5-5`), так назвали себя оба разметчика.
-- **Пары:** все 109 пар `annotation/sheet_second.csv` — вакансии v05, v09, v18, v21, v22, v26.
-- **Разметчики:** две новые копии модели со свежим контекстом. Ни одна не участвовала в первом прогоне.
+- **Date:** 2026-11-23. **Model:** Claude Opus 5.5 (`claude-opus-5-5`). Both annotators reported this name.
+- **Pairs:** all 109 pairs of `annotation/sheet_second.csv`, that is, vacancies v05, v09, v18, v21, v22, v26.
+- **Annotators:** two new copies of the model with a fresh context. Neither of them took part in the first run.
 
-  | Разметчик | Вакансии в порядке работы | Пар |
+  | Annotator | Vacancies in working order | Pairs |
   |---|---|---:|
   | R1 | v05, v21, v22 | 53 |
   | R2 | v18, v26, v09 | 56 |
 
-- **Доступ:** читать разрешено только `annotation/INSTRUCTION.md` и `annotation/sheet_second.csv`. Запрещены `llm_labels.csv`, `llm_requirements.md`, этот протокол, файлы разметчиков первого прогона, `pool_key.csv`, `data/`, `runs/`, `prep/` и остальной проект, история git. Оба разметчика сообщили, что открывали только два разрешённых файла.
-- **Порядок пар:** другой, чем в первом прогоне.
-  - Порядок вакансий задан сидом 20261124.
-  - Пары внутри вакансии перемешаны сидом `rerun-vNN` (Python `random.Random`) прямо в команде показа.
-  - Разметчики, как и раньше, шли по вакансиям: прочитать вакансию, выписать обязательные требования, оценить её профили.
-- **Инструкция:**
-  - Каждый разметчик сначала пересказал `INSTRUCTION.md` своими словами и дальше работал по пересказу.
-  - Общей рабочей трактовки шкалы из раздела 3 они **не получали**. Это единственное отличие условий от первого прогона, кроме порядка пар.
-  - Оба пересказа передают шкалу и все четыре правила без потери смысла. R2 добавил к правилу 4 «наличие может немного помочь» и отдельным пунктом записал запрет открывать другие файлы.
-- **Как ставились оценки:** только чтением, без скриптов, эвристик и подсчёта совпадений. Скрипт показывал пары и, после разметки, проверял формат своего файла.
-- **Подсчёт:** согласие посчитано скриптом после того, как обе разметки были готовы. Каппа считалась по формуле и сверена с `sklearn.metrics.cohen_kappa_score(weights="quadratic")`, результаты совпали.
+- **Access:** the annotators were allowed to read only `annotation/INSTRUCTION.md` and `annotation/sheet_second.csv`. They were not allowed to open `llm_labels.csv`, `llm_requirements.md`, this protocol, the files of the first-run annotators, `pool_key.csv`, `data/`, `runs/`, `prep/` or the rest of the project, or the git history. Both annotators reported that they opened only the two permitted files.
+- **Order of pairs:** different from the first run.
+  - The order of vacancies was set with the seed 20261124.
+  - The pairs inside each vacancy were shuffled with the seed `rerun-vNN` (Python `random.Random`) directly in the display command.
+  - As before, the annotators worked vacancy by vacancy: read the vacancy, write down its must-have requirements, score its profiles.
+- **Instruction:**
+  - Each annotator first restated `INSTRUCTION.md` in its own words and then worked from this restatement.
+  - They did **not** receive the common working interpretation of the scale from section 3. Apart from the order of pairs, this is the only difference from the conditions of the first run.
+  - Both restatements keep the scale and all four rules without loss of meaning. R2 added «наличие может немного помочь» ("having them may help a little") to rule 4, and wrote the ban on opening other files as a separate item.
+- **How the scores were given:** only by reading, without scripts, heuristics or counts of matches. A script displayed the pairs and, after the labeling, checked the format of the annotator's file.
+- **Computation:** a script computed the agreement after both sets of labels were ready. The kappa was computed from the formula and checked against `sklearn.metrics.cohen_kappa_score(weights="quadratic")`. The results matched.
 
-### 9.2. Результаты на 109 парах
+### 9.2. Results on 109 pairs
 
-| Мера | Значение |
+| Measure | Value |
 |---|---|
-| Взвешенная каппа Коэна, квадратичные веса | **0,984** |
-| Доля точных совпадений | **94,5%** (103 из 109) |
-| Доля совпадений с точностью ±1 | **100%** (109 из 109) |
-| Каппа Коэна без весов (для справки) | 0,921 |
+| Quadratic weighted kappa (QWK, Cohen's kappa with quadratic weights) | **0.984** |
+| Exact agreement | **94.5%** (103 of 109) |
+| Agreement within ±1 | **100%** (109 of 109) |
+| Cohen's kappa without weights (for reference) | 0.921 |
 
-Матрица ошибок: строки — первый прогон (`llm_labels.csv`), столбцы — повторный (`llm_labels_rerun.csv`).
+Confusion matrix: rows are the first run (`llm_labels.csv`), columns are the rerun (`llm_labels_rerun.csv`).
 
-| | 0 | 1 | 2 | 3 | Всего |
+| | 0 | 1 | 2 | 3 | Total |
 |---|---:|---:|---:|---:|---:|
 | **0** | 39 | 0 | 0 | 0 | 39 |
 | **1** | 0 | 10 | 1 | 0 | 11 |
 | **2** | 0 | 1 | 17 | 4 | 22 |
 | **3** | 0 | 0 | 0 | 37 | 37 |
-| **Всего** | 39 | 11 | 18 | 41 | 109 |
+| **Total** | 39 | 11 | 18 | 41 | 109 |
 
-По вакансиям:
+By vacancy:
 
-| Вакансия | Пар | Точное совпадение | ±1 | Каппа (квадр.) |
+| Vacancy | Pairs | Exact agreement | ±1 | QWK |
 |---|---:|---:|---:|---:|
-| v05 | 18 | 0,89 | 1,00 | 0,97 |
-| v09 | 16 | 0,94 | 1,00 | 0,98 |
-| v18 | 20 | 0,95 | 1,00 | 0,98 |
-| v21 | 18 | 1,00 | 1,00 | 1,00 |
-| v22 | 17 | 0,94 | 1,00 | 0,97 |
-| v26 | 20 | 0,95 | 1,00 | 0,99 |
+| v05 | 18 | 0.89 | 1.00 | 0.97 |
+| v09 | 16 | 0.94 | 1.00 | 0.98 |
+| v18 | 20 | 0.95 | 1.00 | 0.98 |
+| v21 | 18 | 1.00 | 1.00 | 1.00 |
+| v22 | 17 | 0.94 | 1.00 | 0.97 |
+| v26 | 20 | 0.95 | 1.00 | 0.99 |
 
-Все шесть расхождений — на одну ступень. В пяти из шести повторный прогон поставил оценку выше. Средняя оценка: 1,52 в первом прогоне, 1,56 в повторном. Пометку «сомнение» на этих парах первый прогон поставил 21 раз, повторный — 23 раза. Среди 31 пары, где сомневался хотя бы один из двух, точно совпали 81% оценок.
+All six disagreements are one step apart. In five of the six, the rerun gave the higher score. The mean score is 1.52 in the first run and 1.56 in the rerun. On these pairs, the first run marked a doubt 21 times and the rerun 23 times. Among the 31 pairs where at least one of the two runs marked a doubt, 81% of the scores matched exactly.
 
-Расходящиеся пары. Их стоит проверить человеку в первую очередь:
+The pairs that disagree are listed below. A human should check them first. The rationales are the original Russian text written by the model.
 
-| Пара | Вакансия | Первый | Повторный | Обоснование первого | Обоснование повторного |
+| Pair | Vacancy | First run | Rerun | First-run rationale | Rerun rationale |
 |---|---|---:|---:|---|---|
 | a0437 | v26 | 2 | 3 | сомнение: VaR, мониторинг, отчётность ЦБ есть, нет лимитов и НПР | риск 7 лет, VaR, мониторинг позиций, отчётность ЦБ |
 | a0234 | v09 | 2 | 3 | сомнение: iOS 5 лет, нет Auto Layout и сетевого слоя | сомнение, iOS 5 лет, Swinject, Clean, SOLID, нет Auto Layout |
@@ -223,8 +236,45 @@
 | a0231 | v05 | 2 | 3 | сомнение: C#, WinForms, MS SQL, COM-порт есть, нет EF Core | сомнение, WinForms, MS SQL, COM-порт, но нет EF Core |
 | a0315 | v05 | 2 | 3 | стек совпадает, но опыт 1 год вместо двух | сомнение, стек совпадает полностью, но опыт около года |
 
-### 9.3. Как понимать эти числа
+### 9.3. How to read these numbers
 
-- Это **повторяемость одной модели**: два прогона Claude Opus 5.5 на тех же текстах, с близкой инструкцией, в другом порядке. Систематические ошибки модели повторяются в обоих прогонах, поэтому высокое согласие не значит, что оценки верны.
-- Профили написаны той же моделью, и обе разметки делала она же. Насколько её оценки совпадают с оценками человека, неизвестно, пока автор не разметит `control.csv` и не проверит `llm_labels.csv`.
-- Четыре из шести расхождений приходятся на границу 2 и 3, два — на границу 1 и 2. Во всех шести случаях у кандидата не хватает одного-двух обязательных требований или опыта меньше требуемого. Пять из шести этих пар хотя бы в одном прогоне помечены «сомнением». Пометка, похоже, полезна как указатель, какие пары проверять первыми.
+- These numbers show the **repeatability of one model**: two runs of Claude Opus 5.5 on the same texts, with a similar instruction, in a different order. The systematic errors of the model repeat in both runs. So high agreement does not mean that the scores are correct.
+- The same model wrote the profiles and made both sets of labels. This section does not show how well its scores agree with a human's scores. Section 10 measures this agreement on 80 pairs.
+- Four of the six disagreements are at the boundary between 2 and 3, and two are at the boundary between 1 and 2. In all six cases, the candidate lacks one or two must-have requirements or has less experience than required. Five of these six pairs are marked with a doubt in at least one run. The doubt mark seems to be a useful pointer to the pairs that a human should check first.
+
+## 10. Human check
+
+The author checked 80 pairs of the pool by hand. This is the human check of the plan "LLM pre-labeling + human check" (see the introduction). It covers 80 pairs, not all 502.
+
+### 10.1. How the check was done
+
+- **Blind:** the author scored each pair without seeing the LLM score or the LLM rationale.
+- **Scale and instruction:** the same 0–3 scale and the same instruction, `annotation/INSTRUCTION.md`, as for the LLM annotators.
+- **Sample:** 80 pairs in two strata.
+  - 50 random pairs out of the 118 doubtful pairs, that is, pairs whose LLM rationale starts with «сомнение:» ("doubt").
+  - 30 random pairs out of the other 384 pairs, about evenly across the LLM scores 0–3.
+
+  | Stratum | Pairs in the pool | Pairs in the sample | LLM score 0 | LLM score 1 | LLM score 2 | LLM score 3 |
+  |---|---:|---:|---:|---:|---:|---:|
+  | Doubtful | 118 | 50 | 3 | 13 | 21 | 13 |
+  | Other | 384 | 30 | 8 | 7 | 7 | 8 |
+  | Total | 502 | 80 | 11 | 20 | 28 | 21 |
+
+- **Selection:** the selection used the seed 20261204. The author made the selection. The code for the selection is not in the repository. `analysis/human_check.py` checks that `annotation/human_check.csv` has exactly the composition in the table above.
+- **Scores:** `annotation/human_check.csv`, columns `pair_id` and `human_score` (0–3), one row per checked pair.
+
+### 10.2. What the sample can and cannot show
+
+The sample over-represents doubtful pairs: they are 50 of the 80 pairs in the sample, but 118 of the 502 pairs in the pool. The sample also evens out the LLM scores. So the agreement on these 80 pairs is not an estimate of the agreement on the whole pool, unless the pairs are reweighted. For this reason, `results/human_check.md` reports the two strata separately, and adds an estimate for the whole pool in which the 80 pairs are reweighted to the sizes of their strata.
+
+### 10.3. Results
+
+The results are in `results/human_check.md`. This protocol does not repeat the numbers. For all 80 pairs, for the doubtful pairs and for the other pairs, the report gives:
+
+- exact agreement;
+- agreement within ±1;
+- quadratic weighted Cohen's kappa (QWK) with a 95% bootstrap confidence interval;
+- the 4×4 confusion matrix (author's score against LLM score);
+- agreement on binary relevance (relevant = score ≥ 2).
+
+The report also gives a sensitivity analysis. For the 80 checked pairs, the author's scores replace the LLM scores. Then all metrics of all methods are recomputed with the same bootstrap. This shows how much the comparison of the methods depends on the LLM scores of these pairs.

@@ -28,7 +28,7 @@ const runs = ADAPTERS.map((adapter) => {
 
 vacancies.forEach((vacancy) => {
   process.stdout.write(`Vacancy ${vacancy.id}: ${vacancy.title}\n\n`);
-  const header = ['Профиль', 'Заголовок'].concat(...runs.map((r) => [`${r.name} score`, `${r.name} место`]));
+  const header = ['Profile', 'Title'].concat(...runs.map((r) => [`${r.name} score`, `${r.name} rank`]));
   process.stdout.write('| ' + header.join(' | ') + ' |\n');
   process.stdout.write('|' + header.map(() => '---').join('|') + '|\n');
   profiles.forEach((profile) => {
@@ -44,5 +44,5 @@ vacancies.forEach((vacancy) => {
     const record = run.records.find((r) => r.vacancy_id === vacancy.id);
     return `${run.name}: ${record.engine_returned}`;
   });
-  process.stdout.write(`\nВернула сама функция движка (до досчёта хвоста): ${returned.join(', ')}\n\n`);
+  process.stdout.write(`\nReturned by the engine's own function (before the harness completes the tail): ${returned.join(', ')}\n\n`);
 });

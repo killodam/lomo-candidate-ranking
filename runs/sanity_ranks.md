@@ -1,10 +1,10 @@
-# Проверка здравого смысла: средние места профилей по замыслу генерации
+# Sanity check: mean ranks of profiles by generation intent
 
-Это не метрика качества: тип профиля — замысел генератора (data/profiles_meta.jsonl), а не разметка релевантности. Место 1 — лучшее, всего 360 профилей. «Сильные», «близкие», «смежные» — профили, сгенерированные для этой вакансии (3, 2 и 2 шт.); «пересказ» (paraphrase) — сильный кандидат, который не называет обязательные навыки так, как вакансия; «ловушка» (lexical_trap) — другая роль с большим числом общих с вакансией слов, но без ключевой компетенции (по 1 шт.); «фоновые» — все 90 фоновых профилей.
+This is not a quality metric: the profile type is the generator's intent (data/profiles_meta.jsonl), not a relevance label. Rank 1 is the best, out of 360 profiles. "Strong", "near" and "adjacent" are the profiles generated for this vacancy (3, 2 and 2); "paraphrase" is a strong candidate who does not name the required skills the way the vacancy does; "lexical trap" (lexical_trap) is another role with many words shared with the vacancy but without the key competence (1 each); "background" is all 90 background profiles. Vacancy categories are quoted from the data, partly in Russian.
 
 ## backend_deterministic_v1
 
-| Вакансия | Категория | Грейд | Сильные | Близкие | Пересказ | Ловушка | Смежные | Фоновые |
+| Vacancy | Category | Grade | Strong | Near | Paraphrase | Lexical trap | Adjacent | Background |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | v01 | Backend Python | junior | 3.3 | 5.5 | 70.0 | 3.0 | 17.5 | 233.3 |
 | v02 | Backend Python | senior | 13.3 | 4.5 | 167.0 | 1.0 | 103.0 | 228.3 |
@@ -36,10 +36,10 @@
 | v28 | Инвестиционный аналитик | senior | 3.3 | 4.0 | 9.0 | 6.0 | 13.5 | 187.9 |
 | v29 | AML/комплаенс | middle | 2.0 | 5.0 | 8.0 | 9.0 | 37.5 | 172.8 |
 | v30 | Аналитик в финтехе | senior | 2.3 | 21.5 | 53.0 | 5.0 | 44.5 | 227.0 |
-| **все** | | | **8.3** | **8.8** | **60.1** | **17.9** | **49.8** | **209.0** |
+| **all** | | | **8.3** | **8.8** | **60.1** | **17.9** | **49.8** | **209.0** |
 
-Вакансии, где «сильные» в среднем ниже 20-го места: 4:
-- v26 (Риск-менеджер, middle): среднее место 48.0
-- v13 (Data analyst, junior): среднее место 30.3
-- v05 (Backend C#/.NET, junior): среднее место 23.0
-- v23 (FP&A, middle): среднее место 21.7
+Vacancies where the strong profiles rank below 20 on average: 4:
+- v26 (Риск-менеджер, middle): mean rank 48.0
+- v13 (Data analyst, junior): mean rank 30.3
+- v05 (Backend C#/.NET, junior): mean rank 23.0
+- v23 (FP&A, middle): mean rank 21.7

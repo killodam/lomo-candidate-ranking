@@ -1,92 +1,92 @@
-# Обёртка для запуска бейзлайна v1 (harness)
+# Harness for running the v1 baseline
 
-Обёртка запускает бейзлайн v1 (`engines/backend_deterministic_v1.js`) на общих данных и сохраняет выдачу в общем формате (`docs/DATA_SCHEMA.md`, раздел 5). Файл движка не изменяется. Как устроен сам v1, описано в `docs/METHODS.md`, раздел 2. Ссылки вида `v1:478` — номера строк в файле движка.
+The harness runs the v1 baseline (`engines/backend_deterministic_v1.js`) on the shared data and saves its output in the shared format (`docs/DATA_SCHEMA.md`, section 5). The engine file is not changed. `docs/METHODS.md`, section 2, describes how v1 itself works. References like `v1:478` are line numbers in the engine file.
 
-## 1. Запуск
+## 1. Running
 
 ```bash
 node harness/run.js --engine all                                            # data/ → runs/backend_deterministic_v1.jsonl
-node harness/run.js --engine all --data data/fixtures --out runs/smoke && node harness/smoke_table.js   # смоук-тест
-node harness/selftest.js                                                    # самопроверка на синтетике
+node harness/run.js --engine all --data data/fixtures --out runs/smoke && node harness/smoke_table.js   # smoke test
+node harness/selftest.js                                                    # self-test on synthetic data
 node harness/sanity_table.js                                                # runs/sanity_ranks.md
 ```
 
-Имя движка: `backend_deterministic_v1` или `v1`; `all` запускает все подключённые адаптеры, сейчас это только v1. Используются только встроенные модули Node; проверено на Node v24.14.1.
+Engine name: `backend_deterministic_v1` or `v1`. `all` runs all connected adapters; at the moment this is only v1. Only built-in Node modules are used. Tested on Node v24.14.1.
 
-## 2. Состав
+## 2. Contents
 
-| Файл | Назначение |
+| File | Purpose |
 |---|---|
-| `harness/run.js` | CLI: читает и проверяет данные, вызывает адаптер, пишет `runs/<engine>.jsonl` |
-| `harness/lib/schema.js` | проверка общего формата |
-| `harness/lib/lomo_row.js` | профиль → кандидат в формате v1, вакансия → текст запроса |
-| `harness/lib/load_engine.js` | проверка SHA-256 и загрузка движка в памяти |
-| `harness/lib/consistency.js` | проверка, что полный рейтинг начинается с выдачи самого движка |
-| `harness/adapters/backend_deterministic_v1.js` | адаптер v1 |
-| `harness/adapters/v1_scoring.js` | список внутренних функций v1 и сборка контекста запроса; используется также в `analysis/v1_explain.js` |
-| `harness/adapters/common.js` | параметры, которые отключают жёсткие фильтры, и формат выдачи |
-| `harness/smoke_table.js` | таблица смоук-теста |
-| `harness/sanity_table.js` | проверка здравого смысла на синтетическом пуле: средние места сильных, близких, смежных и фоновых профилей по `data/profiles_meta.jsonl`; пишет `runs/sanity_ranks.md`. Это не метрика |
-| `harness/selftest.js` | самопроверка |
+| `harness/run.js` | CLI: reads and checks the data, calls the adapter, writes `runs/<engine>.jsonl` |
+| `harness/lib/schema.js` | check of the shared format |
+| `harness/lib/lomo_row.js` | profile → candidate in the v1 format, vacancy → query text |
+| `harness/lib/load_engine.js` | SHA-256 check and loading of the engine in memory |
+| `harness/lib/consistency.js` | check that the full ranking starts with the engine's own output |
+| `harness/adapters/backend_deterministic_v1.js` | v1 adapter |
+| `harness/adapters/v1_scoring.js` | list of the internal v1 functions and building of the query context; also used in `analysis/v1_explain.js` |
+| `harness/adapters/common.js` | parameters that turn off the hard filters, and the output format |
+| `harness/smoke_table.js` | smoke-test table |
+| `harness/sanity_table.js` | sanity check on the synthetic pool: mean ranks of strong, near, adjacent and background profiles from `data/profiles_meta.jsonl`; writes `runs/sanity_ranks.md`. This is not a metric |
+| `harness/selftest.js` | self-test |
 
-## 3. Загрузка движка
+## 3. Loading the engine
 
-Перед загрузкой SHA-256 файла сверяется со значением из `engines/SOURCES.md`. Если файл изменён, запуск прекращается (`readVerified` в `harness/lib/load_engine.js`).
+Before loading, the harness compares the SHA-256 of the file with the value in `engines/SOURCES.md`. If the file was changed, the run stops (`readVerified` in `harness/lib/load_engine.js`).
 
-v1 экспортирует только `matchCandidates`, `tokenize`, `detectGradeFromText` и `extractMaxSalary` ([v1:505-510](../engines/backend_deterministic_v1.js#L505-L510)). Чтобы ранжировать **все** профили, обёртке нужны и внутренние функции (раздел 4). Поэтому файл загружается так (`loadEngine`):
+v1 exports only `matchCandidates`, `tokenize`, `detectGradeFromText` and `extractMaxSalary` ([v1:505-510](../engines/backend_deterministic_v1.js#L505-L510)). To rank **all** profiles, the harness also needs internal functions (section 4). Therefore the file is loaded as follows (`loadEngine`):
 
-- исходник компилируется в памяти как CommonJS-модуль через `vm.compileFunction(code, ['exports','require','module','__filename','__dirname'])`;
-- к **тексту** исходника в памяти дописывается одна последняя инструкция: `module.exports.__harnessInternals = { tokenize, expandImplied, weightedTfFromMap, detectDomains, normalizeGrade, normalizeFormat, detectGradeFromText, extractMaxSalary, normalizeCandidate, scoreCandidate, normalizeScores }`. Код модуля выполняется без изменений. Файл на диске не меняется, номера строк остаются прежними;
-- модуль получает свою функцию `require`, которая на любой модуль, кроме встроенного `crypto`, бросает ошибку. v1 не вызывает `require` ни разу.
+- the source is compiled in memory as a CommonJS module with `vm.compileFunction(code, ['exports','require','module','__filename','__dirname'])`;
+- one last statement is appended to the source **text** in memory: `module.exports.__harnessInternals = { tokenize, expandImplied, weightedTfFromMap, detectDomains, normalizeGrade, normalizeFormat, detectGradeFromText, extractMaxSalary, normalizeCandidate, scoreCandidate, normalizeScores }`. The module code runs without changes. The file on disk does not change, and the line numbers stay the same;
+- the module gets its own `require` function. It throws an error for any module except the built-in `crypto`. v1 does not call `require` at all.
 
-Почему не другие способы: копия нужных функций в отдельном файле была бы вторым, неконтролируемым экземпляром кода. Дописывание экспорта в памяти вместе с проверкой SHA-256 гарантирует, что исполняется ровно файл из `engines/`.
+Why not other ways: a copy of the needed functions in a separate file would be a second, uncontrolled instance of the code. Appending the export in memory, together with the SHA-256 check, guarantees that exactly the file from `engines/` runs.
 
-## 4. Полный рейтинг вместо топа
+## 4. Full ranking instead of the top
 
-Публичная функция `matchCandidates` возвращает не всех кандидатов: top-40 при любом `maxResults` ([v1:478](../engines/backend_deterministic_v1.js#L478)), затем только `score > 5`, если результатов больше трёх ([v1:494](../engines/backend_deterministic_v1.js#L494)).
+The public function `matchCandidates` does not return all candidates. It returns the top 40 for any `maxResults` ([v1:478](../engines/backend_deterministic_v1.js#L478)), and then only candidates with `score > 5` if there are more than three results ([v1:494](../engines/backend_deterministic_v1.js#L494)).
 
-Адаптер на каждой вакансии делает две вещи:
-1. Вызывает **публичную функцию** `matchCandidates`.
-2. Строит **полный рейтинг** на функциях самого движка (`scoreCandidate`, `normalizeScores`), повторяя шаги `matchCandidates` без отсечений:
-   - контекст запроса собирается как в [v1:459-471](../engines/backend_deterministic_v1.js#L459-L471) (`buildContext` в `harness/adapters/v1_scoring.js`);
-   - сортировка по `rawScore` по убыванию, стабильная: при равенстве сохраняется порядок `profiles.jsonl`;
-   - нормировка относится к лучшему кандидату всего набора, как и в движке: срез в движке делается после сортировки, и лидер тот же.
+For each vacancy, the adapter does two things:
+1. It calls the **public function** `matchCandidates`.
+2. It builds the **full ranking** with the engine's own functions (`scoreCandidate`, `normalizeScores`). It repeats the steps of `matchCandidates` without the cut-offs:
+   - the query context is built as in [v1:459-471](../engines/backend_deterministic_v1.js#L459-L471) (`buildContext` in `harness/adapters/v1_scoring.js`);
+   - sorting is by `rawScore` in descending order and is stable: for equal scores, the order of `profiles.jsonl` is kept;
+   - normalization is relative to the best candidate of the whole set, as in the engine: the engine cuts the list after sorting, so the leader is the same.
 
-Затем `assertPrefix` ([harness/lib/consistency.js](../harness/lib/consistency.js)) проверяет, что первые `engine_returned` позиций полного рейтинга совпадают с выдачей публичной функции по профилю, `score` и `rawScore`. При расхождении запуск прерывается. Значит, переписанная в адаптере сборка контекста не отклоняется от движка — по крайней мере на той части, которую движок возвращает сам.
+Then `assertPrefix` ([harness/lib/consistency.js](../harness/lib/consistency.js)) checks that the first `engine_returned` positions of the full ranking match the output of the public function by profile, `score` and `rawScore`. If they differ, the run stops. This means that the query-context building rewritten in the adapter does not deviate from the engine, at least on the part that the engine returns itself.
 
-## 5. Жёсткие фильтры
+## 5. Hard filters
 
-Отключены параметрами `HARD_FILTERS_OFF` в [harness/adapters/common.js](../harness/adapters/common.js). Если фильтр всё-таки исключит профиль, адаптер прервёт запуск.
+The hard filters are turned off by the parameters `HARD_FILTERS_OFF` in [harness/adapters/common.js](../harness/adapters/common.js). If a filter still excludes a profile, the adapter stops the run.
 
-| Фильтр | Код в v1 | Как отключён |
+| Filter | Code in v1 | How it is turned off |
 |---|---|---|
 | `verifiedOnly` | [v1:369](../engines/backend_deterministic_v1.js#L369) | `verifiedOnly: false` |
-| `activeOnly` | [v1:370](../engines/backend_deterministic_v1.js#L370) | `activeOnly: false` (как по умолчанию) |
-| Формат | [v1:371](../engines/backend_deterministic_v1.js#L371) | `format: ''`. Формат запроса берётся только из параметра, из текста вакансии он не извлекается |
-| Зарплата (> 1,2 × бюджет) | [v1:372](../engines/backend_deterministic_v1.js#L372) | `salary_expectations = ''` у всех кандидатов. **Ограничение:** бюджет всегда извлекается из текста вакансии внутри функции ([v1:470](../engines/backend_deterministic_v1.js#L470)), и параметром его не обнулить. Единственный способ без правки кода и текста вакансии — не передавать ожидания кандидата. Из-за этого отключается и **зарплатный штраф** ([v1:382-385](../engines/backend_deterministic_v1.js#L382-L385)): он зависит от того же значения |
-| Грейд | — | **В коде это не фильтр**, а множитель балла (1,25 / 1,05 / 0,85 / 0,65; [v1:307-317](../engines/backend_deterministic_v1.js#L307-L317)). Отключать нечего. Обёртка передаёт `grade: ''`, и v1 определяет грейд вакансии по её тексту; множитель остаётся частью формулы |
+| `activeOnly` | [v1:370](../engines/backend_deterministic_v1.js#L370) | `activeOnly: false` (the default) |
+| Format | [v1:371](../engines/backend_deterministic_v1.js#L371) | `format: ''`. The query format comes only from the parameter; it is not extracted from the vacancy text |
+| Salary (> 1.2 × budget) | [v1:372](../engines/backend_deterministic_v1.js#L372) | `salary_expectations = ''` for all candidates. **Limitation:** the function always extracts the budget from the vacancy text internally ([v1:470](../engines/backend_deterministic_v1.js#L470)), and a parameter cannot set it to zero. The only way without changing the code or the vacancy text is to not pass the candidate's expectations. Because of this, the **salary penalty** ([v1:382-385](../engines/backend_deterministic_v1.js#L382-L385)) is also turned off: it depends on the same value |
+| Grade | — | **In the code, this is not a filter** but a score multiplier (1.25 / 1.05 / 0.85 / 0.65; [v1:307-317](../engines/backend_deterministic_v1.js#L307-L317)). There is nothing to turn off. The harness passes `grade: ''`, and v1 detects the vacancy grade from the vacancy text; the multiplier stays part of the formula |
 
-Проверки входных данных, которые в исходной среде выполнялись до вызова функции (роль пользователя, длина запроса, допустимые значения фильтров), не применяются: обёртка вызывает функцию ранжирования напрямую.
+Input checks that the original environment did before calling the function (user role, query length, allowed filter values) are not applied: the harness calls the ranking function directly.
 
-## 6. Что, кроме текста, остаётся в балле
+## 6. What stays in the score besides the text
 
-Обёртка отключает только жёсткие фильтры и зарплатный штраф. Остальные части формулы работают как в коде:
+The harness turns off only the hard filters and the salary penalty. The other parts of the formula work as in the code:
 
-- **множитель грейда** — от грейда профиля и грейда, определённого по тексту вакансии;
-- **отраслевой бонус** — по токенам текста;
-- **бонус за верификацию** — от `lomo_level` через допущение о статусах документов (`docs/DATA_SCHEMA.md`, раздел 4): уровень 0 и 1 — 0, уровень 2 — 4, уровень 3 — 8. У всех 360 профилей уровень 2, поэтому бонус одинаковый (4) и на порядок не влияет;
-- **бонус за активный поиск** — 0 у всех: в общем формате нет `looking_for_work`.
+- **grade multiplier** — from the profile grade and the grade detected from the vacancy text;
+- **domain bonus** — from the text tokens;
+- **verification bonus** — from `lomo_level` through the assumption about document statuses (`docs/DATA_SCHEMA.md`, section 4): levels 0 and 1 — 0, level 2 — 4, level 3 — 8. All 360 profiles have level 2, so the bonus is the same for all (4) and does not affect the order;
+- **active-search bonus** — 0 for all: the shared format has no `looking_for_work`.
 
-## 7. Допущения адаптера
+## 7. Adapter assumptions
 
-Все допущения собраны в [harness/lib/lomo_row.js](../harness/lib/lomo_row.js) и перечислены в `docs/DATA_SCHEMA.md`, раздел 4:
-- статусы документов выводятся из `lomo_level`;
-- `edu_place` = первый вуз;
-- `current_job` = компания записи с `end_year: null`;
-- навыки склеиваются через `', '`;
-- запрос = только `text` вакансии.
+All assumptions are in [harness/lib/lomo_row.js](../harness/lib/lomo_row.js) and are listed in `docs/DATA_SCHEMA.md`, section 4:
+- document statuses are derived from `lomo_level`;
+- `edu_place` = the first university;
+- `current_job` = the company of the entry with `end_year: null`;
+- skills are joined with `', '`;
+- query = only the vacancy `text`.
 
-## 8. Проверки
+## 8. Checks
 
-- `node harness/selftest.js`: 150 синтетических профилей, 3 вакансии. Каждый профиль ранжирован ровно один раз, места 1…N, повторный запуск даёт тот же результат. Движок сам вернул 40 из 150 на каждой вакансии, остальные досчитаны. Проверка префикса прошла, изменённый файл движка отвергается.
-- Смоук-тест: `data/fixtures/`, результат в `runs/smoke/`.
+- `node harness/selftest.js`: 150 synthetic profiles, 3 vacancies. Each profile is ranked exactly once, ranks are 1…N, and a second run gives the same result. On each vacancy, the engine itself returned 40 of 150; the harness computed the rest. The prefix check passed, and a changed engine file is rejected.
+- Smoke test: `data/fixtures/`, result in `runs/smoke/`.
