@@ -1,0 +1,68 @@
+{
+  "_machine": {
+    "cpu": "Apple M3",
+    "python": "3.10.11",
+    "platform": "macOS-26.5.2-arm64-arm-64bit"
+  },
+  "tfidf": {
+    "profiles": 360,
+    "vacancies": 30,
+    "index_s": 0.0178,
+    "query_mean_ms": 0.67,
+    "query_max_ms": 2.21,
+    "cold_mean_ms": 18.5
+  },
+  "bm25": {
+    "profiles": 360,
+    "vacancies": 30,
+    "index_s": 0.4873,
+    "query_mean_ms": 13.73,
+    "query_max_ms": 55.18,
+    "cold_mean_ms": 501.1
+  },
+  "e5": {
+    "max_seq_length": 512,
+    "vacancies_truncated": 12,
+    "profiles_truncated": 0,
+    "vacancy_tokens_max": 826,
+    "profile_tokens_max": 279,
+    "vacancies_truncated_ids": [
+      "v01",
+      "v02",
+      "v03",
+      "v05",
+      "v06",
+      "v07",
+      "v14",
+      "v15",
+      "v17",
+      "v18",
+      "v23",
+      "v30"
+    ],
+    "vacancies_truncated_tokens": {
+      "v01": 523,
+      "v02": 611,
+      "v03": 597,
+      "v05": 706,
+      "v06": 826,
+      "v07": 703,
+      "v14": 714,
+      "v15": 555,
+      "v17": 579,
+      "v18": 614,
+      "v23": 727,
+      "v30": 682
+    },
+    "model": "intfloat/multilingual-e5-base",
+    "model_revision": "d128750597153bb5987e10b1c3493a34e5a4502a",
+    "model_load_s": 2.92,
+    "torch_threads": 4,
+    "profiles": 360,
+    "vacancies": 30,
+    "index_s": 28.9747,
+    "query_mean_ms": 368.49,
+    "query_max_ms": 517.11,
+    "cold_mean_ms": 29343.2
+  }
+}

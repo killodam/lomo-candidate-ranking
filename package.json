@@ -1,0 +1,20 @@
+{
+  "name": "candidate-ranking-coursework",
+  "private": true,
+  "description": "Comparison of candidate-ranking methods: the v1 baseline (Node) and TF-IDF, BM25, e5 (Python)",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "reproduce": "bash reproduce.sh",
+    "selftest": "node harness/selftest.js",
+    "smoke": "node harness/run.js --engine all --data data/fixtures --out runs/smoke && node harness/smoke_table.js",
+    "build:vacancies": "node prep/build_vacancies.js",
+    "build:profiles": "node prep/generate_profiles.js",
+    "run:v1": "node harness/run.js --engine all",
+    "methods": ".venv/bin/python methods/run_methods.py",
+    "build:pool": "node prep/build_pool.js",
+    "sanity": "node harness/sanity_table.js",
+    "evaluate": ".venv/bin/python analysis/evaluate.py"
+  }
+}

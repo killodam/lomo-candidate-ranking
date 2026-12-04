@@ -1,0 +1,30 @@
+{"id":"v01","category":"Backend Python","grade":"junior","company":"ООО ТЛ Групп","published":null,"raw_text_length":2300,"text_length":1828,"notes":[]}
+{"id":"v02","category":"Backend Python","grade":"senior","company":"SWOYO","published":null,"raw_text_length":3243,"text_length":2193,"notes":[]}
+{"id":"v03","category":"Backend Java","grade":"middle","company":"Платформа ОФД","published":null,"raw_text_length":3281,"text_length":2161,"notes":[]}
+{"id":"v04","category":"Backend Go","grade":"middle","company":"BetBoom.IT","published":null,"raw_text_length":1316,"text_length":1333,"notes":[]}
+{"id":"v05","category":"Backend C#/.NET","grade":"junior","company":"СПАРК","published":null,"raw_text_length":3395,"text_length":2466,"notes":[]}
+{"id":"v06","category":"Frontend React","grade":"junior","company":"ООО Мэйк","published":null,"raw_text_length":3759,"text_length":3170,"notes":[]}
+{"id":"v07","category":"Frontend React","grade":"senior","company":"Сбер. IT","published":null,"raw_text_length":4007,"text_length":2526,"notes":["no \"Ключевые навыки\" line in raw text"]}
+{"id":"v08","category":"Fullstack Node.js","grade":"middle","company":"iiko, Компания Айко","published":null,"raw_text_length":3290,"text_length":1109,"notes":[]}
+{"id":"v09","category":"iOS","grade":"middle","company":"МТС Банк. IT","published":null,"raw_text_length":1677,"text_length":1421,"notes":["no \"Ключевые навыки\" line in raw text"]}
+{"id":"v10","category":"Android","grade":"junior","company":"ФГАНУ НИИ Спецвузавтоматика","published":null,"raw_text_length":2392,"text_length":1277,"notes":[]}
+{"id":"v11","category":"DevOps","grade":"senior","company":"Loyalty Labs","published":null,"raw_text_length":2503,"text_length":1770,"notes":[]}
+{"id":"v12","category":"QA automation","grade":"middle","company":"Aston","published":null,"raw_text_length":2382,"text_length":1043,"notes":[]}
+{"id":"v13","category":"Data analyst","grade":"junior","company":"РЖД - Цифровые пассажирские решения","published":null,"raw_text_length":1762,"text_length":1607,"notes":[]}
+{"id":"v14","category":"Data analyst","grade":"senior","company":"Правительство Москвы","published":null,"raw_text_length":3213,"text_length":2824,"notes":["no \"Ключевые навыки\" line in raw text"]}
+{"id":"v15","category":"Data scientist","grade":"middle","company":"2ГИС.RnD","published":null,"raw_text_length":2845,"text_length":2060,"notes":[]}
+{"id":"v16","category":"Data scientist / ML","grade":"senior","company":"Sputnik8","published":null,"raw_text_length":3316,"text_length":1758,"notes":[]}
+{"id":"v17","category":"Data engineer","grade":"middle","company":"ПАО МегаФон, IT","published":null,"raw_text_length":2119,"text_length":1856,"notes":[]}
+{"id":"v18","category":"Product manager","grade":"senior","company":"Достависта. Сервис курьерской доставки","published":null,"raw_text_length":3397,"text_length":2360,"notes":["no \"Ключевые навыки\" line in raw text"]}
+{"id":"v19","category":"Системный аналитик","grade":"middle","company":"Лига Цифровой Экономики","published":null,"raw_text_length":2380,"text_length":1462,"notes":[]}
+{"id":"v20","category":"1C-разработчик","grade":"junior","company":"Кондитер-Сервис","published":null,"raw_text_length":2900,"text_length":1403,"notes":["no \"Ключевые навыки\" line in raw text"]}
+{"id":"v21","category":"Финансовый аналитик","grade":"junior","company":"ООО РУС КВАНТ","published":"2026-10-26","raw_text_length":1882,"text_length":1491,"notes":["url in raw file is \"TODO\", source_url set to null","published 2026-10-26 taken from data/raw_manual/vacancies_old.txt"]}
+{"id":"v22","category":"Финансовый аналитик","grade":"senior","company":"АйСи Инвест","published":null,"raw_text_length":1650,"text_length":1241,"notes":[]}
+{"id":"v23","category":"FP&A","grade":"middle","company":"ООО Брайт Эйдженси","published":null,"raw_text_length":3924,"text_length":3015,"notes":[]}
+{"id":"v24","category":"Бухгалтер","grade":"middle","company":"RB DATA Group","published":null,"raw_text_length":1595,"text_length":861,"notes":["no \"Ключевые навыки\" line in raw text"]}
+{"id":"v25","category":"Аудитор","grade":"junior","company":"Синергия Аудит","published":null,"raw_text_length":2539,"text_length":1963,"notes":[]}
+{"id":"v26","category":"Риск-менеджер","grade":"middle","company":"Ингосстрах - Инвестиции","published":null,"raw_text_length":2530,"text_length":2024,"notes":[]}
+{"id":"v27","category":"Кредитный аналитик","grade":"junior","company":"ООО ДельтаЛизинг","published":null,"raw_text_length":2935,"text_length":1218,"notes":[]}
+{"id":"v28","category":"Инвестиционный аналитик","grade":"senior","company":"ANCOR","published":null,"raw_text_length":1691,"text_length":1458,"notes":[]}
+{"id":"v29","category":"AML/комплаенс","grade":"middle","company":"Ozon Банк","published":null,"raw_text_length":1391,"text_length":1180,"notes":[]}
+{"id":"v30","category":"Аналитик в финтехе","grade":"senior","company":"МОНЕТА","published":null,"raw_text_length":4163,"text_length":2717,"notes":[]}
