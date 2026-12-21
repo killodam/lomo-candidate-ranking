@@ -4,7 +4,8 @@
 // Usage:
 //   node harness/run.js --engine <name|all> [--data <dir>] [--out <dir>]
 //
-//   --engine  backend_deterministic_v1 (v1) | all
+//   --engine  backend_deterministic_v1 (v1) | all (the baseline) | rq3 (the RQ3 variants of v1:
+//             backend_deterministic_v1_fixtok, _nosyn, _noimpl, _nodict) | one variant name
 //   --data    directory with vacancies.jsonl and profiles.jsonl (default: data)
 //   --out     output directory (default: runs); writes <out>/<engine>.jsonl
 //
@@ -43,7 +44,7 @@ function parseArgs(argv) {
 }
 
 function usage() {
-  return 'Usage: node harness/run.js --engine <backend_deterministic_v1|v1|all> [--data <dir>] [--out <dir>]';
+  return 'Usage: node harness/run.js --engine <backend_deterministic_v1|v1|all|rq3|variant name> [--data <dir>] [--out <dir>]';
 }
 
 // In its original setting v1 received a non-empty query of at most

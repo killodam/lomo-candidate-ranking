@@ -6,6 +6,7 @@
 #   data/raw_manual/vacancies.txt         hh.ru vacancies, copied by hand
 #   prep/                                 vacancy cleaning and the profile generator (seeds at the top of the files)
 #   engines/backend_deterministic_v1.js   the v1 baseline, checked by SHA-256
+#   engines/backend_deterministic_v1_fixtok.js   v1 with the fixed tokenizer (RQ3), checked by SHA-256
 #   annotation/llm_labels.csv             relevance labels (LLM labeling)
 #   annotation/llm_labels_rerun.csv       LLM relabeling of 109 pairs (for agreement)
 #   annotation/human_check.csv            the author's blind labels for 80 pairs
@@ -14,10 +15,10 @@
 #   0. save copies of the derived files from the repository to a temporary folder;
 #   1. create .venv and install requirements.txt;
 #   2. delete the derived files;
-#   3–9, 11. rebuild them in order;
+#   3–9, 11–13. rebuild them in order;
 #   10. check that analysis/select_human_check.js selects exactly the pairs of
 #       annotation/human_check.csv, in the same order;
-#   12. compare the new files with the saved copies byte for byte.
+#   14. compare the new files with the saved copies byte for byte.
 # Exit code 0: everything matches; 1: a difference or an error.
 #
 # Needs Node >= 18 and Python 3.10–3.12 (tested with Node 24.14.1 and Python 3.10.11).
@@ -38,6 +39,10 @@ DERIVED=(
   data/profiles_meta.jsonl
   runs/smoke/backend_deterministic_v1.jsonl
   runs/backend_deterministic_v1.jsonl
+  runs/backend_deterministic_v1_fixtok.jsonl
+  runs/backend_deterministic_v1_nosyn.jsonl
+  runs/backend_deterministic_v1_noimpl.jsonl
+  runs/backend_deterministic_v1_nodict.jsonl
   runs/tfidf.jsonl
   runs/bm25.jsonl
   runs/e5.jsonl
@@ -50,6 +55,9 @@ DERIVED=(
   results/metrics.md
   results/examples.md
   results/human_check.md
+  results/rq3_tokenizer.csv
+  results/rq3_tokenizer.md
+  results/v1_errors.md
 )
 # Rebuilt but not compared: it holds the running times of the methods, which change from run to run.
 UNCHECKED=(runs/methods_stats.json)
@@ -97,10 +105,11 @@ node prep/build_vacancies.js
 step "4. Synthetic profiles (seed in prep/generate_profiles.js) → data/profiles.jsonl, data/profiles_meta.jsonl"
 node prep/generate_profiles.js
 
-step "5. v1 baseline: self-test, smoke test, ranking → runs/backend_deterministic_v1.jsonl"
+step "5. v1 baseline and its RQ3 variants: self-test, smoke test, ranking → runs/backend_deterministic_v1*.jsonl"
 node harness/selftest.js
 node harness/run.js --engine all --data data/fixtures --out runs/smoke
 node harness/run.js --engine all
+node harness/run.js --engine rq3
 
 step "6. Python methods → runs/tfidf.jsonl, runs/bm25.jsonl, runs/e5.jsonl"
 "$PY" methods/run_methods.py
@@ -124,7 +133,13 @@ node analysis/select_human_check.js --check || fail "analysis/select_human_check
 step "11. Human check of the LLM labels → results/human_check.md"
 "$PY" analysis/human_check.py
 
-step "12. Comparison with the repository version"
+step "12. RQ3: the fixed tokenizer and the dictionary ablations of v1 → results/rq3_tokenizer.csv, results/rq3_tokenizer.md"
+"$PY" analysis/rq3_tokenizer.py
+
+step "13. Error analysis of v1 → results/v1_errors.md"
+"$PY" analysis/v1_errors.py
+
+step "14. Comparison with the repository version"
 diffs=0
 for f in "${DERIVED[@]}"; do
   [ -f "$REF/$f" ] || continue

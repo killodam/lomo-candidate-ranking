@@ -1,6 +1,6 @@
 'use strict';
 
-// Loads the baseline engine from engines/ WITHOUT modifying it on disk.
+// Loads an engine file from engines/ WITHOUT modifying it on disk.
 //
 // - The file is checked against the SHA-256 recorded in engines/SOURCES.md,
 //   so a run can never silently use an edited engine.
@@ -18,9 +18,10 @@ const vm = require('vm');
 
 const ENGINES_DIR = path.resolve(__dirname, '..', '..', 'engines');
 
-// Value copied from engines/SOURCES.md.
+// Values copied from engines/SOURCES.md.
 const EXPECTED_SHA256 = {
   'backend_deterministic_v1.js': 'e157434191e6c000b8f827e75d04f5ed177e2a8eb67103a87779ed0bb0c42fab',
+  'backend_deterministic_v1_fixtok.js': 'c02cbf6cfa7ed0de8c1071ef2d16afd235990d8b95cd4c3633ea69b81d9d67c7',
 };
 
 function readVerified(fileName) {

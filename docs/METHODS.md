@@ -7,6 +7,7 @@ The comparison has four methods: the v1 baseline (Node) and three Python methods
 ```bash
 bash reproduce.sh                                    # everything in order, including environment setup (README.md)
 node harness/run.js --engine all                     # v1 → runs/backend_deterministic_v1.jsonl
+node harness/run.js --engine rq3                     # RQ3 variants of v1 (section 8) → runs/backend_deterministic_v1_*.jsonl
 .venv/bin/python methods/run_methods.py              # tfidf, bm25, e5; or: run_methods.py tfidf bm25
 ```
 
@@ -18,6 +19,7 @@ node harness/run.js --engine all                     # v1 → runs/backend_deter
 | File | Purpose |
 |---|---|
 | `engines/backend_deterministic_v1.js` | the v1 baseline, unchanged (`engines/SOURCES.md`) |
+| `engines/backend_deterministic_v1_fixtok.js` | v1 with the fixed tokenizer, for RQ3 (section 8) |
 | `harness/` | runs v1 on the shared data (`docs/HARNESS.md`) |
 | `methods/common.py` | data loading, profile text, tokenization, writing `runs/<name>.jsonl` with a format check |
 | `methods/run_methods.py` | the methods `tfidf`, `bm25`, `e5` and time measurement |
@@ -27,6 +29,8 @@ node harness/run.js --engine all                     # v1 → runs/backend_deter
 v1 is the deterministic ranking function `backend-deterministic-v1` (`engines/backend_deterministic_v1.js`, 510 lines). It compares the token sets of the vacancy and the candidate, multiplies the similarity by a grade coefficient and adds bonuses. References like `v1:172` are line numbers in the file.
 
 **Tokenization** (`tokenize`, v1:172-187). Punctuation marks are replaced with spaces, and the text is split into words. Each word is converted to lower case; `c++` → `cpp`, `c#` → `csharp`, `.net` → `dotnet`; all characters except letters, digits and `# . + _ -` are removed. The hyphen is kept, so «Python-разработчик» ("Python developer") is one token. Then the word is replaced by the synonym dictionary `SYNONYMS` (v1:1-71): for example, `питон` → `python`, `k8s` → `kubernetes`, `мсфо` → `ifrs` (IFRS), `аудитор` → `аудит` ("auditor" → "audit"). Tokens shorter than 2 characters and stop words (v1:109-115: «и», «опыт», «требования», «разработка» ("and", "experience", "requirements", "development") and others) are dropped. For Cyrillic tokens, a simple stemmer `stemRu` (v1:154-170) cuts off one ending from a fixed list.
+
+The order of these steps has a side effect: the first step replaces "." and "#" with spaces, before `normalizeToken` and the synonym lookup see the word. Therefore «C#» becomes «c» and is dropped as too short, «F#» becomes «f», and «Node.js» becomes `node` + `javascript` (`js` → `javascript`). The entries `'c#'`, `'node.js'` and `'next.js'` of `SYNONYMS` are never reached. «.NET» survives as `net` → `dotnet`; «C++» survives because "+" is not replaced. Section 8 tests a fixed tokenizer.
 
 **Implied skills** (`expandImplied`, v1:265-276). The dictionary `IMPLIED` (v1:73-91) adds related tokens: `django` → `python`, `backend`; `postgresql` → `sql`, `database`; `аудит` → `финансы`, `отчетность` ("audit" → "finance", "reporting"), and so on. A token that occurs in the text gets weight 1; a token that is only implied gets 0.6.
 
@@ -132,3 +136,27 @@ The profiles are shorter than the limit: the longest has 279 tokens, so none is 
 **Grade and format are not in the profile text of the Python methods.** v1 adds `grade` and `work_format` to the candidate text (`docs/DATA_SCHEMA.md`, section 4), but the Python methods do not (section 3). Therefore words like "Senior" or "remote" in the grade and format fields do not match the vacancy words for the Python methods. In the experiment, the filters on grade and format are turned off. But the grade multiplier in v1 stays, so on this point the comparison with v1 is not fully equal.
 
 **The phrase bank is small.** Each role has 5–10 experience phrases and 3 "about me" phrases (`prep/phrase_bank.json`). Profiles of one role often repeat the same sentences. This is probably why it is easier for the methods to tell roles apart than to tell candidates apart within a role: words from the bank occur in many profiles, and their IDF is lower than it would be in diverse real resumes. Most likely, this affects tfidf and bm25 the most. This was not measured separately.
+
+## 8. RQ3: the tokenizer and the dictionaries of v1
+
+Four variants of v1 test how much its quality depends on the tokenizer and on the two dictionaries. They run through the same harness as v1 (`harness/adapters/v1_family.js`, `docs/HARNESS.md`, section 9) on the same 30 vacancies and 360 profiles. `analysis/rq3_tokenizer.py` evaluates them on the same pool and labels: `results/rq3_tokenizer.md`, `results/rq3_tokenizer.csv`. `analysis/v1_errors.py` analyses the errors of v1: `results/v1_errors.md`.
+
+| Variant | Run file | What changes against v1 |
+|---|---|---|
+| `v1-fixtok` | `runs/backend_deterministic_v1_fixtok.jsonl` | the tokenizer (below); the engine file is `engines/backend_deterministic_v1_fixtok.js` |
+| `v1-nosyn` | `runs/backend_deterministic_v1_nosyn.jsonl` | the dictionary `SYNONYMS` is empty |
+| `v1-noimpl` | `runs/backend_deterministic_v1_noimpl.jsonl` | the dictionary `IMPLIED` is empty |
+| `v1-nodict` | `runs/backend_deterministic_v1_nodict.jsonl` | both dictionaries are empty |
+
+**Fixed tokenizer.** Only the function `tokenize` changes; the dictionaries, the weights and the scoring stay the same text as in v1 (`engines/SOURCES.md`). The new tokenizer works on the lower-case text and:
+
+1. turns C++, C#, F# and .NET into `cpp`, `csharp`, `fsharp`, `dotnet` before the punctuation is removed. «С» typed as a Cyrillic letter counts too: v05 writes «С#» this way in its line «Ключевые навыки» ("Key skills"). «ASP.NET» gives `asp` and `dotnet`, as in v1. «1С» typed with a Cyrillic «С» becomes `1c`, the spelling of the finance cluster; v1 gives `1с`, which matches neither the cluster nor «1C» typed in Latin;
+2. makes one token of «<name>.js» and «<name>js». The spelling follows the dictionaries, so that the new token matches them: a `SYNONYMS` entry for «<name>js» first (`reactjs` → `react`, `nextjs` → `nextjs`), then «<name>js» if a dictionary has it (`nodejs`, `nestjs`), then «<name>» if a dictionary has it (`vue`, `express`), otherwise «<name>js» (`threejs`). So «Node.js», «node.js» and «NodeJS» all give `nodejs`; «Vue.js» and «VueJS» give `vue`; «Next.js» gives `nextjs`. The dictionaries are only read, not changed;
+3. splits words at hyphens: «Python-разработчик» ("Python developer") gives `python` and `разработчик`, «SQL-запросы» ("SQL queries") gives `sql` and `запросы`. The parts then go through the v1 steps as before (synonyms, stop words, stemmer).
+
+The fix changes the token set of 29 of 30 vacancy texts and 309 of 360 profile texts; hyphens cause most of it. What the «1С» rule changes: `results/v1_errors.md`, last section.
+
+**Dictionary ablations.** `harness/adapters/v1_ablations.js` loads the unchanged v1 file (SHA-256 checked) and empties `SYNONYMS`, `IMPLIED` or both in the memory of the loaded module, before the first run. Without `SYNONYMS`, a word stays as it is: «питон» stays `питон`, «k8s» stays `k8s`, «мсфо» stays `мсфо` and no longer matches `ifrs` in the finance cluster. Without `IMPLIED`, a profile vector holds only the tokens of its own text. Everything else is v1, including its tokenizer.
+
+**"v1 with IDF".** Only for the error analysis, `analysis/v1_diagnostics.js` ranks the profiles with one more change: every token weight in both vectors is multiplied by idf(t) = ln((1 + 360) / (1 + df(t))) + 1, where df(t) is the number of profiles whose v1 token map has t. The rest of the score is the v1 formula. Before it ranks, the script checks that the same code without IDF gives exactly the engine's own score for all 30 × 360 pairs. This variant is not a method of the comparison; it only checks the cause "no IDF" in `results/v1_errors.md`.
+

@@ -29,6 +29,18 @@ Summary: `results/metrics.md`. Values per vacancy: `results/metrics.csv`. Error 
 
 The relevance scores are LLM labels. The author checked 80 of them blind: see the section "Labeling" and `results/human_check.md`.
 
+**RQ3: the tokenizer and the dictionaries of v1.** Four variants of v1 on the same data, pool and labels (`results/rq3_tokenizer.md`, `docs/METHODS.md`, section 8): v1 with a fixed tokenizer (`v1-fixtok`: C#, F#, .NET and «.js» names are kept, «1С» in Cyrillic becomes `1c`, hyphenated words are split), and v1 without the synonym dictionary, without the dictionary of implied skills, and without both. Mean over 30 vacancies:
+
+| Variant | nDCG@5 | Recall@5 | nDCG@5 difference from v1, 95% CI |
+|---|---|---|---|
+| v1 | 0.687 | 0.433 | — |
+| v1-fixtok | 0.706 | 0.433 | +0.019 [−0.019; +0.060] |
+| v1 without synonyms | 0.658 | 0.442 | −0.028 [−0.075; +0.015] |
+| v1 without implied skills | 0.701 | 0.444 | +0.014 [−0.010; +0.041] |
+| v1 without both | 0.701 | 0.460 | +0.014 [−0.043; +0.073] |
+
+All intervals include zero, over the 30 vacancies and also over the 20 IT and the 10 finance vacancies alone. On the IT vacancies, the fixed tokenizer gives +0.041 [−0.008; +0.094]. Its «1С» rule makes it worse on v20 «Программист 1С» (0.709 → 0.578): the vacancy now also counts as a finance vacancy, and a lexical trap with finance words gets a domain bonus and enters the top-5. The error analysis of v1 (`results/v1_errors.md`) finds 37 false positives in the top-5 and 33 strong profiles below rank 20. 29 of the 37 false positives come from lexical traps or the dictionaries. 20 of the 33 missed profiles name the required skills in other words, and the dictionaries do not connect these words. The best variant, v1-fixtok (nDCG@5 0.706), stays below tfidf (0.797), bm25 (0.774) and e5 (0.783).
+
 ## Structure
 
 | Folder or file | Contents |
@@ -36,15 +48,15 @@ The relevance scores are LLM labels. The author checked 80 of them blind: see th
 | `reproduce.sh` | one script that rebuilds all derived files in order and compares them with the repository version |
 | `requirements.txt` | Python dependencies with pinned versions |
 | `package.json` | Node commands for individual steps; no external packages |
-| `engines/` | the v1 baseline, unchanged, and its origin (`SOURCES.md`) |
-| `harness/` | harness: runs v1 on the shared data and builds a full ranking (`docs/HARNESS.md`) |
+| `engines/` | the v1 baseline, unchanged, and its origin (`SOURCES.md`); `backend_deterministic_v1_fixtok.js` — v1 with the fixed tokenizer, for RQ3 |
+| `harness/` | harness: runs v1 and its RQ3 variants on the shared data and builds a full ranking (`docs/HARNESS.md`) |
 | `methods/` | Python methods tfidf, bm25, e5 (`docs/METHODS.md`) |
 | `prep/` | building the vacancies from the source file, the generator of synthetic profiles, building the pool of pairs for labeling |
 | `data/` | `raw_manual/` — source vacancies from hh.ru; `vacancies.jsonl`, `profiles.jsonl` and their metadata (`docs/DATA_SCHEMA.md`); `fixtures/` — smoke-test data |
 | `annotation/` | `README.md` — English overview of the folder; pool of pairs `pool.csv`; instruction `INSTRUCTION.md` (in Russian); LLM labels `llm_labels.csv`; protocol `LLM_PROTOCOL.md`; repeat labeling `llm_labels_rerun.csv`; blind control set `control.csv`; annotators' notes `llm_requirements.md` (in Russian); `human_check.csv` — the author's blind check of 80 pairs (`pair_id`, `human_score`); files for Google Sheets `sheet_main.csv` and `sheet_second.csv` (columns `pair_id`, `vacancy`, `profile`, `score`); `pool_key.csv` — how each pair got into the pool (not shown to annotators) |
-| `analysis/` | `evaluate.py` — metrics and bootstrap; `select_human_check.js` — selection of the 80 pairs for the author's check; `human_check.py` — agreement between the author and the LLM, sensitivity analysis; `v1_explain.js` — contribution of each token to the v1 score |
-| `results/` | `metrics.csv` (method × vacancy × metric), `metrics.md` (summary, intervals, IT/finance breakdown, limitations), `examples.md` (error analysis of e5 and v1, an example for the defense), `human_check.md` (report of `analysis/human_check.py`) |
-| `runs/` | method outputs `runs/<method>.jsonl`; `sanity_ranks.md` — sanity check against the generation intent; `methods_stats.json` — running time; `smoke/` — smoke test |
+| `analysis/` | `evaluate.py` — metrics and bootstrap; `select_human_check.js` — selection of the 80 pairs for the author's check; `human_check.py` — agreement between the author and the LLM, sensitivity analysis; `rq3_tokenizer.py` — metrics of the RQ3 variants of v1; `v1_errors.py` — error analysis of v1, with `v1_diagnostics.js` (token details and the check "v1 with IDF"); `v1_explain.js` — contribution of each token to the v1 score |
+| `results/` | `metrics.csv` (method × vacancy × metric), `metrics.md` (summary, intervals, IT/finance breakdown, limitations), `examples.md` (error analysis of e5 and v1, an example for the defense), `human_check.md` (report of `analysis/human_check.py`), `rq3_tokenizer.md` and `rq3_tokenizer.csv` (RQ3 variants of v1), `v1_errors.md` (error analysis of v1) |
+| `runs/` | method outputs `runs/<method>.jsonl`, including the RQ3 variants `runs/backend_deterministic_v1_{fixtok,nosyn,noimpl,nodict}.jsonl`; `sanity_ranks.md` — sanity check against the generation intent; `methods_stats.json` — running time; `smoke/` — smoke test |
 | `docs/` | `METHODS.md` — methods, including a description of v1; `DATA_SCHEMA.md` — data format; `HARNESS.md` — how the harness works |
 
 ## How to reproduce
@@ -63,18 +75,20 @@ What `reproduce.sh` does:
 2. Deletes the derived files.
 3. Builds the vacancies: `data/raw_manual/vacancies.txt` → `data/vacancies.jsonl`.
 4. Generates 360 profiles: `data/profiles.jsonl`.
-5. Runs the harness self-test, the smoke test and v1 → `runs/backend_deterministic_v1.jsonl`.
+5. Runs the harness self-test, the smoke test, v1 → `runs/backend_deterministic_v1.jsonl`, and the four RQ3 variants of v1 → `runs/backend_deterministic_v1_fixtok.jsonl`, `_nosyn`, `_noimpl`, `_nodict`.
 6. Runs tfidf, bm25 and e5 → `runs/tfidf.jsonl`, `runs/bm25.jsonl`, `runs/e5.jsonl`.
 7. Builds the pool of pairs for labeling and immediately compares `annotation/pool.csv` with the repository version. The LLM labels are tied to the `pair_id` values of this pool, so the script stops if the two files differ.
 8. Writes the sanity check `runs/sanity_ranks.md`.
 9. Computes the metrics on the LLM labels → `results/metrics.csv`, `results/metrics.md`, `results/examples.md`.
 10. Selects the human-check sample again with `analysis/select_human_check.js` and checks that it gives exactly the pairs of `annotation/human_check.csv`, in the same order. The script stops if they differ.
 11. Runs the human-check analysis `analysis/human_check.py` → `results/human_check.md`.
-12. Compares the 18 rebuilt files byte for byte with the saved copies and prints "matches" or "DIFFERS" for each file.
+12. Computes the metrics of the RQ3 variants → `results/rq3_tokenizer.csv`, `results/rq3_tokenizer.md`.
+13. Runs the error analysis of v1 → `results/v1_errors.md`.
+14. Compares the 25 rebuilt files byte for byte with the saved copies and prints "matches" or "DIFFERS" for each file.
 
 Exit code 0 means that all files matched. The running time (`runs/methods_stats.json`) is rebuilt but not compared: it changes from run to run.
 
-Inputs that the script does not rebuild: the source vacancies `data/raw_manual/`, the generator code and dictionaries in `prep/`, the v1 file in `engines/`, the LLM labels `annotation/llm_labels.csv` and `annotation/llm_labels_rerun.csv`, and the author's scores `annotation/human_check.csv`. The LLM labels are not recomputed: a new request to the model would give a different rationale text.
+Inputs that the script does not rebuild: the source vacancies `data/raw_manual/`, the generator code and dictionaries in `prep/`, the two engine files in `engines/`, the LLM labels `annotation/llm_labels.csv` and `annotation/llm_labels_rerun.csv`, and the author's scores `annotation/human_check.csv`. The LLM labels are not recomputed: a new request to the model would give a different rationale text.
 
 You can run individual steps with the commands from `package.json`, for example `npm run selftest`, `npm run smoke`, `npm run evaluate`.
 
@@ -84,7 +98,7 @@ All random choices use fixed seeds. In the repository code, the seed is at the t
 |---|---|---|
 | profiles | `prep/generate_profiles.js` | 20261119 |
 | pool and order of pairs for labeling | `prep/build_pool.js` | 20261119 |
-| bootstrap | `analysis/evaluate.py`, `analysis/human_check.py` | 20261204 |
+| bootstrap | `analysis/evaluate.py`, `analysis/human_check.py`, `analysis/rq3_tokenizer.py` | 20261204 |
 | human-check sample | `analysis/select_human_check.js` | 20261204 |
 
 ## Data

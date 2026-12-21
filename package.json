@@ -12,11 +12,14 @@
     "build:vacancies": "node prep/build_vacancies.js",
     "build:profiles": "node prep/generate_profiles.js",
     "run:v1": "node harness/run.js --engine all",
+    "run:rq3": "node harness/run.js --engine rq3",
     "methods": ".venv/bin/python methods/run_methods.py",
     "build:pool": "node prep/build_pool.js",
     "sanity": "node harness/sanity_table.js",
     "evaluate": ".venv/bin/python analysis/evaluate.py",
     "human-check:select": "node analysis/select_human_check.js --check",
-    "human-check": ".venv/bin/python analysis/human_check.py"
+    "human-check": ".venv/bin/python analysis/human_check.py",
+    "rq3": ".venv/bin/python analysis/rq3_tokenizer.py",
+    "v1-errors": ".venv/bin/python analysis/v1_errors.py"
   }
 }

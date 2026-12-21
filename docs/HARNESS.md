@@ -6,12 +6,13 @@ The harness runs the v1 baseline (`engines/backend_deterministic_v1.js`) on the 
 
 ```bash
 node harness/run.js --engine all                                            # data/ → runs/backend_deterministic_v1.jsonl
+node harness/run.js --engine rq3                                            # RQ3 variants of v1 → runs/backend_deterministic_v1_*.jsonl (section 9)
 node harness/run.js --engine all --data data/fixtures --out runs/smoke && node harness/smoke_table.js   # smoke test
 node harness/selftest.js                                                    # self-test on synthetic data
 node harness/sanity_table.js                                                # runs/sanity_ranks.md
 ```
 
-Engine name: `backend_deterministic_v1` or `v1`. `all` runs all connected adapters; at the moment this is only v1. Only built-in Node modules are used. Tested on Node v24.14.1.
+Engine name: `backend_deterministic_v1` or `v1`; `all` runs the baseline adapters, at the moment only v1. `rq3` runs the four RQ3 variants of v1 (section 9); each of them can also be run by its name, for example `--engine v1-fixtok`. The smoke test, the sanity table and the comparison in `results/metrics.md` use only the baseline. Only built-in Node modules are used. Tested on Node v24.14.1.
 
 ## 2. Contents
 
@@ -23,7 +24,11 @@ Engine name: `backend_deterministic_v1` or `v1`. `all` runs all connected adapte
 | `harness/lib/load_engine.js` | SHA-256 check and loading of the engine in memory |
 | `harness/lib/consistency.js` | check that the full ranking starts with the engine's own output |
 | `harness/adapters/backend_deterministic_v1.js` | v1 adapter |
-| `harness/adapters/v1_scoring.js` | list of the internal v1 functions and building of the query context; also used in `analysis/v1_explain.js` |
+| `harness/adapters/v1_family.js` | the ranking steps shared by v1 and its RQ3 variants (section 4) |
+| `harness/adapters/backend_deterministic_v1_fixtok.js` | adapter of v1 with the fixed tokenizer (section 9) |
+| `harness/adapters/v1_ablations.js` | three adapters of v1 without the dictionaries (section 9) |
+| `harness/adapters/index.js` | the lists of adapters: `ADAPTERS` (baseline, `all`) and `VARIANTS` (RQ3, `rq3`) |
+| `harness/adapters/v1_scoring.js` | list of the internal v1 functions and building of the query context; also used in `analysis/v1_explain.js` and `analysis/v1_diagnostics.js` |
 | `harness/adapters/common.js` | parameters that turn off the hard filters, and the output format |
 | `harness/smoke_table.js` | smoke-test table |
 | `harness/sanity_table.js` | sanity check on the synthetic pool: mean ranks of strong, near, adjacent and background profiles from `data/profiles_meta.jsonl`; writes `runs/sanity_ranks.md`. This is not a metric |
@@ -31,12 +36,12 @@ Engine name: `backend_deterministic_v1` or `v1`. `all` runs all connected adapte
 
 ## 3. Loading the engine
 
-Before loading, the harness compares the SHA-256 of the file with the value in `engines/SOURCES.md`. If the file was changed, the run stops (`readVerified` in `harness/lib/load_engine.js`).
+Before loading, the harness compares the SHA-256 of the file with the value in `engines/SOURCES.md`. If the file was changed, the run stops (`readVerified` in `harness/lib/load_engine.js`). The same holds for `engines/backend_deterministic_v1_fixtok.js` (section 9).
 
 v1 exports only `matchCandidates`, `tokenize`, `detectGradeFromText` and `extractMaxSalary` ([v1:505-510](../engines/backend_deterministic_v1.js#L505-L510)). To rank **all** profiles, the harness also needs internal functions (section 4). Therefore the file is loaded as follows (`loadEngine`):
 
 - the source is compiled in memory as a CommonJS module with `vm.compileFunction(code, ['exports','require','module','__filename','__dirname'])`;
-- one last statement is appended to the source **text** in memory: `module.exports.__harnessInternals = { tokenize, expandImplied, weightedTfFromMap, detectDomains, normalizeGrade, normalizeFormat, detectGradeFromText, extractMaxSalary, normalizeCandidate, scoreCandidate, normalizeScores }`. The module code runs without changes. The file on disk does not change, and the line numbers stay the same;
+- one last statement is appended to the source **text** in memory: `module.exports.__harnessInternals = { tokenize, expandImplied, weightedTfFromMap, detectDomains, normalizeGrade, normalizeFormat, detectGradeFromText, extractMaxSalary, normalizeCandidate, scoreCandidate, normalizeScores }`; the adapters of `harness/adapters/v1_family.js` also add the dictionaries `SYNONYMS, IMPLIED, CLUSTERS, SKILL_TOKENS, STOP_WORDS` (section 9). The module code runs without changes. The file on disk does not change, and the line numbers stay the same;
 - the module gets its own `require` function. It throws an error for any module except the built-in `crypto`. v1 does not call `require` at all.
 
 Why not other ways: a copy of the needed functions in a separate file would be a second, uncontrolled instance of the code. Appending the export in memory, together with the SHA-256 check, guarantees that exactly the file from `engines/` runs.
@@ -88,5 +93,19 @@ All assumptions are in [harness/lib/lomo_row.js](../harness/lib/lomo_row.js) and
 
 ## 8. Checks
 
-- `node harness/selftest.js`: 150 synthetic profiles, 3 vacancies. Each profile is ranked exactly once, ranks are 1…N, and a second run gives the same result. On each vacancy, the engine itself returned 40 of 150; the harness computed the rest. The prefix check passed, and a changed engine file is rejected.
+- `node harness/selftest.js`: 150 synthetic profiles, 3 vacancies, for v1 and the four RQ3 variants. Each profile is ranked exactly once, ranks are 1…N, and a second run gives the same result. On each vacancy, the engine itself returned 40 of 150; the harness computed the rest. The prefix check passed, and a changed engine file is rejected (both files in `engines/`). For RQ3 it also checks that `backend_deterministic_v1_fixtok.js` is the v1 text outside the tokenizer block and `engineVersion`, that the new tokenizer gives the expected tokens on 7 examples (C#, F#, C++, .NET, «Node.js», «Vue.js», «Next.js», hyphens), and that each ablation empties exactly its dictionaries while v1 keeps its own.
 - Smoke test: `data/fixtures/`, result in `runs/smoke/`.
+
+## 9. RQ3 variants of v1
+
+Four variants run through the same steps as v1 (`makeV1Adapter` in `harness/adapters/v1_family.js`: the engine's public function, the full ranking, the prefix check). What each variant changes is described in `docs/METHODS.md`, section 8.
+
+| Engine name (alias) | Engine file | Change |
+|---|---|---|
+| `backend_deterministic_v1_fixtok` (`v1-fixtok`) | `engines/backend_deterministic_v1_fixtok.js` | its own file: v1 with a new `tokenize`; SHA-256 in `engines/SOURCES.md` |
+| `backend_deterministic_v1_nosyn` (`v1-nosyn`) | `engines/backend_deterministic_v1.js` | `SYNONYMS` emptied in memory |
+| `backend_deterministic_v1_noimpl` (`v1-noimpl`) | `engines/backend_deterministic_v1.js` | `IMPLIED` emptied in memory |
+| `backend_deterministic_v1_nodict` (`v1-nodict`) | `engines/backend_deterministic_v1.js` | both emptied in memory |
+
+The ablations do not need a second file. The loader also appends the module-level dictionaries (`SYNONYMS`, `IMPLIED`, `CLUSTERS`, `SKILL_TOKENS`, `STOP_WORDS`) to the in-memory export (section 3). The adapter deletes all keys of the chosen dictionary before the first ranking. These are the same objects that the engine functions read, so the engine's public function and the full ranking both run without the dictionary, and the prefix check still compares them. Each adapter loads its own copy of the module, so emptying a dictionary in one variant does not affect v1 or the other variants (`harness/selftest.js` checks this).
+
